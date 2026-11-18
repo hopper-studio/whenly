@@ -1,2 +1,13 @@
-.idea
+backend/bin/
+backend/server
+*.exe
+
+frontend/node_modules/
+frontend/dist/
+
+.env
+.DS_Store
+.idea/
+.vscode/
+
 task.md
