@@ -1,0 +1,1 @@
+-- TODO: add CREATE TABLE events and indexes from ARCHITECTURE.md
