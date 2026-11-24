@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS events (
     event_date  DATE          NOT NULL,
     location    VARCHAR(200)  NOT NULL CHECK (char_length(trim(location)) > 0),
     description VARCHAR(2000) NOT NULL DEFAULT '',
-    category    VARCHAR(50)   NOT NULL,
+    category    VARCHAR(50)   NOT NULL CHECK (char_length(trim(category)) > 0),
     created_at  TIMESTAMPTZ   NOT NULL DEFAULT (NOW() AT TIME ZONE 'UTC')
 );
 
