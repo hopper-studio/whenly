@@ -61,17 +61,17 @@ CREATE INDEX IF NOT EXISTS idx_events_category_date ON events (category, event_d
 ```
 
 ### Фиксированный список категорий (хранится в коде Go)
-Бэкенд хранит срез из 10 допустимых категорий (ключ `id` передаётся в API и сохраняется в БД, `name` выводится в интерфейсе):
-* `concert` — «Концерт»
-* `lecture` — «Лекция»
-* `exhibition` — «Выставка»
-* `sport` — «Спорт»
-* `theater` — «Театр»
-* `festival` — «Фестиваль»
-* `workshop` — «Мастер-класс»
-* `meetup` — «Митап»
-* `cinema` — «Кино»
-* `other` — «Другое»
+* concerts — «Концерты»
+* workshops — «Мастер-классы»
+* sport — «Спорт»
+* humor — «Юмор»
+* open-days — «Дни открытых дверей»
+* entertainment — «Развлечения»
+* culture — «Культура»
+* exhibitions — «Выставки»
+* city-holidays — «Городские праздники»
+* cinema — «Кино»
+* excursions — «Экскурсии»
 
 ---
 
@@ -94,8 +94,8 @@ CREATE INDEX IF NOT EXISTS idx_events_category_date ON events (category, event_d
 Возвращает фиксированный список категорий:
 ```json
 [
-  { "id": "concert", "name": "Концерт" },
-  { "id": "lecture", "name": "Лекция" }
+  { "id": "concerts", "name": "Концерты" },
+  { "id": "workshops", "name": "Мастер-классы" }
 ]
 ```
 
