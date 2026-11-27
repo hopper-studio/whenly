@@ -10,6 +10,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"whenly/internal/handlers/api/categories"
+	"whenly/internal/handlers/api/events"
 )
 
 func main() {
@@ -48,7 +51,15 @@ func main() {
 			_, _ = w.Write([]byte(`{"status":"ok"}`))
 		})
 
-		// TODO: add 6 more endpoints from ARCHITECTURE.md (don't forget to structure your files well!!)
+		r.Get("/categories", categories.Get)
+
+		r.Route("/events", func(r chi.Router) {
+			r.Get("/", events.GetAllEvents)
+			r.Get("/{id}", events.GetEventById)
+			r.Post("/", events.PostEvent)
+			r.Put("/{id}", events.PutEvent)
+			r.Delete("/{id}", events.DeleteEvent)
+		})
 	})
 
 	// frontend statics
