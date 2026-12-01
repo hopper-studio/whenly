@@ -6,14 +6,15 @@ type Category struct {
 }
 
 var Categories []Category = []Category{
-	{"concert", "Концерт"},
-	{"lecture", "Лекция"},
-	{"exhibition", "Выставка"},
+	{"concerts", "Концерты"},
+	{"workshops", "Мастер-классы"},
 	{"sport", "Спорт"},
-	{"theater", "Театр"},
-	{"festival", "Фестиваль"},
-	{"workshop", "Мастер-класс"},
-	{"meetup", "Митап"},
+	{"humor", "Юмор"},
+	{"open-days", "Дни открытых дверей"},
+	{"entertainment", "Развлечения"},
+	{"culture", "Культура"},
+	{"exhibitions", "Выставки"},
+	{"city-holidays", "Городские праздники"},
 	{"cinema", "Кино"},
-	{"other", "Другое"},
+	{"excursions", "Экскурсии"},
 }
