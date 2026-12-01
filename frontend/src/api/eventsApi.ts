@@ -11,54 +11,118 @@ const API_URL = '/api';
 const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true';
 
 const categories: Category[] = [
-  { id: 'concert', name: 'Концерт' },
-  { id: 'lecture', name: 'Лекция' },
-  { id: 'exhibition', name: 'Выставка' },
+  { id: 'concerts', name: 'Концерты' },
+  { id: 'workshops', name: 'Мастер-классы' },
   { id: 'sport', name: 'Спорт' },
-  { id: 'theater', name: 'Театр' },
-  { id: 'festival', name: 'Фестиваль' },
-  { id: 'workshop', name: 'Мастер-класс' },
-  { id: 'meetup', name: 'Митап' },
+  { id: 'humor', name: 'Юмор' },
+  { id: 'open-days', name: 'Дни открытых дверей' },
+  { id: 'entertainment', name: 'Развлечения' },
+  { id: 'culture', name: 'Культура' },
+  { id: 'exhibitions', name: 'Выставки' },
+  { id: 'city-holidays', name: 'Городские праздники' },
   { id: 'cinema', name: 'Кино' },
-  { id: 'other', name: 'Другое' },
+  { id: 'excursions', name: 'Экскурсии' },
 ];
 
-let mockEvents: Event[] = [
+const mockEvents: Event[] = [
   {
     id: 1,
-    title: 'Концерт',
-    event_date: '2026-12-01',
-    location: 'Центральный парк',
-    description: 'Описание концерта',
-    category: 'concert',
-    created_at: '2026-11-19T10:00:00Z',
-  },
-  {
-    id: 2,
-    title: 'Лекция',
-    event_date: '2026-12-05',
-    location: 'Западный парк',
-    description: 'Описание лекции',
-    category: 'lecture',
+    title: 'Вечер живой музыки',
+    event_date: '2027-01-15',
+    location: 'Главный концертный зал',
+    description: 'Вечер живой музыки с участием местных исполнителей.',
+    category: 'concerts',
     created_at: '2026-11-20T12:00:00Z',
   },
   {
+    id: 2,
+    title: 'Мастер-класс по керамике',
+    event_date: '2027-01-18',
+    location: 'Творческая мастерская',
+    description: 'Практическое занятие по созданию керамических изделий.',
+    category: 'workshops',
+    created_at: '2026-11-21T12:00:00Z',
+  },
+  {
     id: 3,
-    title: 'Выставка',
-    event_date: '2026-12-10',
-    location: 'Восточный парк',
-    description: 'Описание выставки',
-    category: 'exhibition',
-    created_at: '2026-11-21T09:00:00Z',
+    title: 'Городской забег',
+    event_date: '2027-01-22',
+    location: 'Центральный парк',
+    description: 'Спортивное мероприятие для участников любого уровня подготовки.',
+    category: 'sport',
+    created_at: '2026-11-22T12:00:00Z',
   },
   {
     id: 4,
-    title: 'Спортивное мероприятие',
-    event_date: '2026-12-15',
-    location: 'Северный парк',
-    description: 'Описание спорта',
-    category: 'sport',
-    created_at: '2026-11-22T14:00:00Z',
+    title: 'Выставка современного искусства',
+    event_date: '2027-01-25',
+    location: 'Городская галерея',
+    description: 'Работы современных художников и авторские инсталляции.',
+    category: 'exhibitions',
+    created_at: '2026-11-23T12:00:00Z',
+  },
+  {
+    id: 5,
+    title: 'Открытый стендап-вечер',
+    event_date: '2027-01-28',
+    location: 'Культурный центр',
+    description: 'Вечер юмора с выступлениями начинающих комиков.',
+    category: 'humor',
+    created_at: '2026-11-24T12:00:00Z',
+  },
+  {
+    id: 6,
+    title: 'День открытых дверей',
+    event_date: '2027-02-01',
+    location: 'Городской университет',
+    description: 'Знакомство с образовательными программами и преподавателями.',
+    category: 'open-days',
+    created_at: '2026-11-25T12:00:00Z',
+  },
+  {
+    id: 7,
+    title: 'Городской фестиваль',
+    event_date: '2027-02-05',
+    location: 'Центральная площадь',
+    description: 'Музыка, развлечения и активности для всей семьи.',
+    category: 'entertainment',
+    created_at: '2026-11-26T12:00:00Z',
+  },
+  {
+    id: 8,
+    title: 'Лекция об истории города',
+    event_date: '2027-02-08',
+    location: 'Исторический музей',
+    description: 'Познавательная лекция об истории и развитии города.',
+    category: 'culture',
+    created_at: '2026-11-27T12:00:00Z',
+  },
+  {
+    id: 9,
+    title: 'Праздник на городской площади',
+    event_date: '2027-02-12',
+    location: 'Центральная площадь',
+    description: 'Праздничная программа, музыка и городские активности.',
+    category: 'city-holidays',
+    created_at: '2026-11-28T12:00:00Z',
+  },
+  {
+    id: 10,
+    title: 'Вечер авторского кино',
+    event_date: '2027-02-15',
+    location: 'Кинотеатр «Центральный»',
+    description: 'Показ авторского фильма и обсуждение после сеанса.',
+    category: 'cinema',
+    created_at: '2026-11-29T12:00:00Z',
+  },
+  {
+    id: 11,
+    title: 'Экскурсия по старому городу',
+    event_date: '2027-02-18',
+    location: 'Сбор у городской ратуши',
+    description: 'Пешеходная экскурсия по историческим улицам города.',
+    category: 'excursions',
+    created_at: '2026-11-30T12:00:00Z',
   },
 ];
 
@@ -97,7 +161,9 @@ async function request<T>(
 }
 
 export async function getCategories(): Promise<Category[]> {
-  if (USE_MOCKS) return categories;
+  if (USE_MOCKS) {
+    return [...categories];
+  }
 
   return request<Category[]>('/categories');
 }
@@ -224,16 +290,16 @@ export async function updateEvent(
 
 export async function deleteEvent(id: number): Promise<void> {
   if (USE_MOCKS) {
-    const exists = mockEvents.some(item => item.id === id);
+    const index = mockEvents.findIndex(item => item.id === id);
 
-    if (!exists) {
+    if (index === -1) {
       throw {
         code: 'NOT_FOUND',
         message: 'Мероприятие не найдено',
       } satisfies ValidationError;
     }
 
-    mockEvents = mockEvents.filter(item => item.id !== id);
+    mockEvents.splice(index, 1);
 
     return;
   }

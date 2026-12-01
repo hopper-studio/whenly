@@ -30,7 +30,7 @@ export default function EventForm({
     initialEvent?.description ?? ''
   );
   const [category, setCategory] = useState(
-    initialEvent?.category ?? 'other'
+    initialEvent?.category ?? categories[0]?.id ?? ''
   );
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -139,7 +139,7 @@ export default function EventForm({
             Категория *
             <select
               value={category}
-              onChange={(e) => setCategory(e.target.value as Event['category'])}
+              onChange={(e) => setCategory(e.target.value)}
               required
             >
               {categories.map((item) => (
