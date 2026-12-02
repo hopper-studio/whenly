@@ -13,6 +13,7 @@ import (
 
 	"whenly/internal/handlers/api/categories"
 	"whenly/internal/handlers/api/events"
+	"whenly/internal/repository"
 )
 
 func main() {
@@ -38,6 +39,7 @@ func main() {
 	} else {
 		log.Println("Successfully connected to PostgreSQL")
 	}
+	repo := repository.NewEventRepository(pool)
 
 	r := chi.NewRouter()
 
@@ -56,8 +58,12 @@ func main() {
 		r.Route("/events", func(r chi.Router) {
 			r.Get("/", events.GetAllEvents)
 			r.Get("/{id}", events.GetEventById)
-			r.Post("/", events.PostEvent)
-			r.Put("/{id}", events.PutEvent)
+			r.Post("/", func(w http.ResponseWriter, req *http.Request) {
+				events.PostEvent(w, req, repo)
+			})
+			r.Put("/{id}", func(w http.ResponseWriter, req *http.Request) {
+				events.PutEvent(w, req, repo)
+			})
 			r.Delete("/{id}", events.DeleteEvent)
 		})
 	})
