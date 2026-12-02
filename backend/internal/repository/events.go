@@ -75,3 +75,43 @@ func (repo *EventRepository) Delete(ctx context.Context, id int32) (bool, error)
 	}
 	return result.RowsAffected() > 0, nil
 }
+
+func (repo *EventRepository) List(ctx context.Context) ([]models.Event, error) {
+	const query = `
+		SELECT id::text, title, event_date, location, description, category, created_at
+		FROM events
+	`
+
+	rows, err := repo.pool.Query(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	events := make([]models.Event, 0)
+	for rows.Next() {
+		var event models.Event
+
+		err := rows.Scan(
+			&event.Id,
+			&event.Title,
+			&event.EventDate,
+			&event.Location,
+			&event.Description,
+			&event.Category.Id,
+			&event.CreatedAt,
+		)
+
+		if err != nil {
+			return nil, err
+		}
+
+		events = append(events, event)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return events, nil
+}

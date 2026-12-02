@@ -10,10 +10,24 @@ import (
 	"whenly/internal/repository"
 )
 
-func GetAllEvents(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(`[]`))
+func GetAllEvents(w http.ResponseWriter, r *http.Request, repo *repository.EventRepository) {
+	events, err := repo.List(r.Context())
+	if err != nil {
+		writeDatabaseError(w, "Не удалось получить список событий", err)
+		return
+	}
+
+	response := make([]map[string]any, 0, len(events))
+	for _, event := range events {
+		item, err := makeEventResponse(event)
+		if err != nil {
+			writeDatabaseError(w, "Не удалось получить список событий", err)
+			return
+		}
+		response = append(response, item)
+	}
+
+	writeJSON(w, http.StatusOK, response)
 }
 
 func GetEventById(w http.ResponseWriter, r *http.Request) {
