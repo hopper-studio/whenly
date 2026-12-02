@@ -64,7 +64,9 @@ func main() {
 			r.Put("/{id}", func(w http.ResponseWriter, req *http.Request) {
 				events.PutEvent(w, req, repo)
 			})
-			r.Delete("/{id}", events.DeleteEvent)
+			r.Delete("/{id}", func(w http.ResponseWriter, req *http.Request) {
+				events.DeleteEvent(w, req, repo)
+			})
 		})
 	})
 

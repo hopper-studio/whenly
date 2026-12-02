@@ -209,12 +209,33 @@ func PutEvent(w http.ResponseWriter, r *http.Request, repo *repository.EventRepo
 	writeJSON(w, http.StatusOK, new_fields)
 }
 
-func DeleteEvent(w http.ResponseWriter, r *http.Request) {
+func DeleteEvent(w http.ResponseWriter, r *http.Request, repo *repository.EventRepository) {
 	id := chi.URLParam(r, "id")
+	int_id, err := strconv.ParseInt(id, 10, 32)
+	if int_id <= 0 || err != nil {
+		writeValidationError(w, map[string]string{
+			"id": "Указан некорректный id",
+		})
+		return
+	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
+	deleted, err := repo.Delete(r.Context(), int32(int_id))
+	if err != nil {
+		log.Printf("Ошибка удаления события: %v", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{
+			"code":    "INTERNAL_ERROR",
+			"message": "Не удалось удалить событие",
+		})
+		return
+	}
 
-	id_return := `{"id":"` + id + `"}`
-	_, _ = w.Write([]byte(id_return))
+	if !deleted {
+		writeJSON(w, http.StatusNotFound, map[string]string{
+			"code":    "NOT_FOUND",
+			"message": "Мероприятие не найдено",
+		})
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
