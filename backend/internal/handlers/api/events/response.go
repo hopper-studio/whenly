@@ -33,7 +33,7 @@ func writeEventNotFound(w http.ResponseWriter) {
 	})
 }
 
-func writeDatabaseError(w http.ResponseWriter, message string, err error) {
+func writeInternalError(w http.ResponseWriter, message string, err error) {
 	log.Printf("%s: %v", message, err)
 	writeJSON(w, http.StatusInternalServerError, map[string]string{
 		"code":    "INTERNAL_ERROR",

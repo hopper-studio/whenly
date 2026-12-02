@@ -59,7 +59,9 @@ func main() {
 			r.Get("/", func(w http.ResponseWriter, req *http.Request) {
 				events.GetAllEvents(w, req, repo)
 			})
-			r.Get("/{id}", events.GetEventById)
+			r.Get("/{id}", func(w http.ResponseWriter, req *http.Request) {
+				events.GetEventById(w, req, repo)
+			})
 			r.Post("/", func(w http.ResponseWriter, req *http.Request) {
 				events.PostEvent(w, req, repo)
 			})
