@@ -3,9 +3,11 @@ package repository
 import (
 	"context"
 	"time"
-	"whenly/internal/models"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"whenly/internal/models"
 )
 
 type EventRepository struct {
@@ -74,4 +76,50 @@ func (repo *EventRepository) Delete(ctx context.Context, id int32) (bool, error)
 		return false, err
 	}
 	return result.RowsAffected() > 0, nil
+}
+
+const selectEvents = `
+	SELECT id::text, title, event_date, location, description, category, created_at
+	FROM events`
+
+func (repo *EventRepository) List(ctx context.Context) ([]models.Event, error) {
+	rows, err := repo.pool.Query(ctx, selectEvents)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	events := make([]models.Event, 0)
+	for rows.Next() {
+		event, err := scanEvent(rows)
+		if err != nil {
+			return nil, err
+		}
+
+		events = append(events, event)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return events, nil
+}
+
+func (repo *EventRepository) GetByID(ctx context.Context, id int32) (models.Event, error) {
+	return scanEvent(repo.pool.QueryRow(ctx, selectEvents+" WHERE id = $1", id))
+}
+
+func scanEvent(row pgx.Row) (models.Event, error) {
+	var event models.Event
+	err := row.Scan(
+		&event.Id,
+		&event.Title,
+		&event.EventDate,
+		&event.Location,
+		&event.Description,
+		&event.Category.Id,
+		&event.CreatedAt,
+	)
+	return event, err
 }

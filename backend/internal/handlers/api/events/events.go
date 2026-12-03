@@ -4,26 +4,56 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
 	"whenly/internal/repository"
 )
 
-func GetAllEvents(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(`[]`))
+func GetAllEvents(w http.ResponseWriter, r *http.Request, repo *repository.EventRepository) {
+	const errorMessage = "Не удалось получить список событий"
+	events, err := repo.List(r.Context())
+	if err != nil {
+		writeInternalError(w, errorMessage, err)
+		return
+	}
+
+	response := make([]map[string]any, 0, len(events))
+	for _, event := range events {
+		item, err := makeEventResponse(event)
+		if err != nil {
+			writeInternalError(w, errorMessage, err)
+			return
+		}
+		response = append(response, item)
+	}
+
+	writeJSON(w, http.StatusOK, response)
 }
 
-func GetEventById(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
+func GetEventById(w http.ResponseWriter, r *http.Request, repo *repository.EventRepository) {
+	id, ok := readEventID(w, r)
+	if !ok {
+		return
+	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
+	const errorMessage = "Не удалось получить событие"
+	event, err := repo.GetByID(r.Context(), id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeEventNotFound(w)
+		return
+	}
+	if err != nil {
+		writeInternalError(w, errorMessage, err)
+		return
+	}
 
-	id_return := `{"id":"` + id + `"}`
-	_, _ = w.Write([]byte(id_return))
+	response, err := makeEventResponse(event)
+	if err != nil {
+		writeInternalError(w, errorMessage, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, response)
 }
 
 func PostEvent(w http.ResponseWriter, r *http.Request, repo *repository.EventRepository) {
@@ -34,7 +64,7 @@ func PostEvent(w http.ResponseWriter, r *http.Request, repo *repository.EventRep
 
 	id, createdAt, err := repo.Create(r.Context(), input)
 	if err != nil {
-		writeDatabaseError(w, "Не удалось создать событие", err)
+		writeInternalError(w, "Не удалось создать событие", err)
 		return
 	}
 
@@ -59,7 +89,7 @@ func PutEvent(w http.ResponseWriter, r *http.Request, repo *repository.EventRepo
 	}
 
 	if err != nil {
-		writeDatabaseError(w, "Не удалось обновить событие", err)
+		writeInternalError(w, "Не удалось обновить событие", err)
 		return
 	}
 
@@ -74,7 +104,7 @@ func DeleteEvent(w http.ResponseWriter, r *http.Request, repo *repository.EventR
 
 	deleted, err := repo.Delete(r.Context(), id)
 	if err != nil {
-		writeDatabaseError(w, "Не удалось удалить событие", err)
+		writeInternalError(w, "Не удалось удалить событие", err)
 		return
 	}
 

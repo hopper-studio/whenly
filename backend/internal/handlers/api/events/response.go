@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"strconv"
 	"time"
 
 	"whenly/internal/models"
@@ -32,7 +33,7 @@ func writeEventNotFound(w http.ResponseWriter) {
 	})
 }
 
-func writeDatabaseError(w http.ResponseWriter, message string, err error) {
+func writeInternalError(w http.ResponseWriter, message string, err error) {
 	log.Printf("%s: %v", message, err)
 	writeJSON(w, http.StatusInternalServerError, map[string]string{
 		"code":    "INTERNAL_ERROR",
@@ -50,4 +51,21 @@ func writeEventResponse(w http.ResponseWriter, status int, id int32, input model
 		"category":    input.Category,
 		"created_at":  createdAt.UTC(),
 	})
+}
+
+func makeEventResponse(event models.Event) (map[string]any, error) {
+	id, err := strconv.ParseInt(event.Id, 10, 32)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{
+		"id":          int32(id),
+		"title":       event.Title,
+		"event_date":  event.EventDate.Format(time.DateOnly),
+		"location":    event.Location,
+		"description": event.Description,
+		"category":    event.Category.Id,
+		"created_at":  event.CreatedAt.UTC(),
+	}, nil
 }
