@@ -1,9 +1,13 @@
 package events
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
+
+	"whenly/internal/repository"
 )
 
 func GetAllEvents(w http.ResponseWriter, r *http.Request) {
@@ -22,26 +26,62 @@ func GetEventById(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(id_return))
 }
 
-func PostEvent(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusOK)
+func PostEvent(w http.ResponseWriter, r *http.Request, repo *repository.EventRepository) {
+	input, ok := readEventInput(w, r)
+	if !ok {
+		return
+	}
+
+	id, createdAt, err := repo.Create(r.Context(), input)
+	if err != nil {
+		writeDatabaseError(w, "Не удалось создать событие", err)
+		return
+	}
+
+	writeEventResponse(w, http.StatusCreated, id, input, createdAt)
 }
 
-func PutEvent(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
+func PutEvent(w http.ResponseWriter, r *http.Request, repo *repository.EventRepository) {
+	id, ok := readEventID(w, r)
+	if !ok {
+		return
+	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
+	input, ok := readEventInput(w, r)
+	if !ok {
+		return
+	}
 
-	id_return := `{"id":"` + id + `"}`
-	_, _ = w.Write([]byte(id_return))
+	createdAt, err := repo.Update(r.Context(), input, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeEventNotFound(w)
+		return
+	}
+
+	if err != nil {
+		writeDatabaseError(w, "Не удалось обновить событие", err)
+		return
+	}
+
+	writeEventResponse(w, http.StatusOK, id, input, createdAt)
 }
 
-func DeleteEvent(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
+func DeleteEvent(w http.ResponseWriter, r *http.Request, repo *repository.EventRepository) {
+	id, ok := readEventID(w, r)
+	if !ok {
+		return
+	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
+	deleted, err := repo.Delete(r.Context(), id)
+	if err != nil {
+		writeDatabaseError(w, "Не удалось удалить событие", err)
+		return
+	}
 
-	id_return := `{"id":"` + id + `"}`
-	_, _ = w.Write([]byte(id_return))
+	if !deleted {
+		writeEventNotFound(w)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
