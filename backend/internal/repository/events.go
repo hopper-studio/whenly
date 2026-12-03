@@ -2,6 +2,8 @@ package repository
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -9,6 +11,15 @@ import (
 
 	"whenly/internal/models"
 )
+
+type EventFilter struct {
+	Category string
+	DateFrom string
+	DateTo   string
+	Upcoming bool
+	Sort     string
+	Order    string
+}
 
 type EventRepository struct {
 	pool *pgxpool.Pool
@@ -82,8 +93,61 @@ const selectEvents = `
 	SELECT id::text, title, event_date, location, description, category, created_at
 	FROM events`
 
-func (repo *EventRepository) List(ctx context.Context) ([]models.Event, error) {
-	rows, err := repo.pool.Query(ctx, selectEvents)
+func (repo *EventRepository) List(ctx context.Context, filter EventFilter) ([]models.Event, error) {
+	query := selectEvents
+	conditions := make([]string, 0)
+	args := make([]any, 0)
+
+	addCondition := func(expr string, val any) {
+		if val == nil {
+			conditions = append(conditions, expr)
+			return
+		}
+		conditions = append(conditions, fmt.Sprintf(expr, len(args)+1))
+		args = append(args, val)
+	}
+
+	if filter.Category != "" {
+		addCondition("category = $%d", filter.Category)
+	}
+
+	if filter.DateFrom != "" {
+		addCondition("event_date >= $%d::date", filter.DateFrom)
+	}
+
+	if filter.DateTo != "" {
+		addCondition("event_date <= $%d::date", filter.DateTo)
+	}
+
+	if filter.Upcoming {
+		addCondition("event_date >= CURRENT_DATE", nil)
+	}
+
+	if len(conditions) > 0 {
+		query += " WHERE " + strings.Join(conditions, " AND ")
+	}
+
+	sortColumns := map[string]string{
+		"event_date": "event_date",
+		"title":      "title",
+		"location":   "location",
+		"category":   "category",
+		"created_at": "created_at",
+	}
+
+	column, exists := sortColumns[filter.Sort]
+	if !exists {
+		column = "event_date"
+	}
+
+	direction := "ASC"
+	if strings.EqualFold(filter.Order, "desc") {
+		direction = "DESC"
+	}
+
+	query += fmt.Sprintf(" ORDER BY %s %s, id %s", column, direction, direction)
+
+	rows, err := repo.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
