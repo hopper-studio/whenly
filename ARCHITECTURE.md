@@ -33,7 +33,7 @@ flowchart LR
 ```
 
 **Путь запроса при публикации объявления:**
-1. Администратор заполняет форму в React и нажимает «Опубликовать».
+1. Администратор заполняет форму в React и нажимает «Создать мероприятие».
 2. Фронтенд отправляет `POST /api/events` с JSON-телом (`title`, `event_date`, `location`, `description`, `category`).
 3. Go-сервер декодирует JSON и проверяет все поля на валидность. При ошибке возвращается статус `400 Bad Request` со списком проблемных полей.
 4. При успешной проверке бэкенд проставляет текущую дату публикации в UTC и выполняет параметризованный `INSERT` в PostgreSQL.
@@ -61,17 +61,17 @@ CREATE INDEX IF NOT EXISTS idx_events_category_date ON events (category, event_d
 ```
 
 ### Фиксированный список категорий (хранится в коде Go)
-* concerts — «Концерты»
-* workshops — «Мастер-классы»
-* sport — «Спорт»
-* humor — «Юмор»
-* open-days — «Дни открытых дверей»
-* entertainment — «Развлечения»
-* culture — «Культура»
-* exhibitions — «Выставки»
-* city-holidays — «Городские праздники»
-* cinema — «Кино»
-* excursions — «Экскурсии»
+* `concerts` — «Концерты»
+* `workshops` — «Мастер-классы»
+* `sport` — «Спорт»
+* `humor` — «Юмор»
+* `open-days` — «Дни открытых дверей»
+* `entertainment` — «Развлечения»
+* `culture` — «Культура»
+* `exhibitions` — «Выставки»
+* `city-holidays` — «Городские праздники»
+* `cinema` — «Кино»
+* `excursions` — «Экскурсии»
 
 ---
 
@@ -100,10 +100,10 @@ CREATE INDEX IF NOT EXISTS idx_events_category_date ON events (category, event_d
 ```
 
 #### 2. `GET /api/events`
-Поддерживает необязательные query-параметры (отражаются в URL фронтенда):
-* `category` — ключ категории (например, `lecture`)
+Поддерживает необязательные query-параметры (отражаются в URL фронтенда вместе с параметром `event={id}` при открытии карточки мероприятия):
+* `category` — ключ категории из фиксированного списка (например, `concerts` или `culture`)
 * `date_from` — начало периода в формате `YYYY-MM-DD` (включительно: `event_date >= $N`)
-* `date_to` — конец периода в формате `YYYY-MM-DD` (включительно: `event_date <= $N`)
+* `date_to` — конец периода в формате `YYYY-MM-DD` (включительно: `event_date <= $N`; если `date_from > date_to`, возвращается `400 Bad Request`)
 * `upcoming` — `true` или `false`; если `true`, отбираются события с датой проведения не раньше текущей даты на бэкенде (`event_date >= $N`, включая «сегодня»)
 * `sort` — направление сортировки по `event_date`: `asc` (по умолчанию, ближайшие первыми) или `desc` (сначала дальние)
 
@@ -112,11 +112,11 @@ CREATE INDEX IF NOT EXISTS idx_events_category_date ON events (category, event_d
 [
   {
     "id": 1,
-    "title": "Открытая лекция по архитектуре ПО",
+    "title": "Лекция об истории города",
     "event_date": "2026-11-25",
-    "location": "Главный корпус, ауд. 304",
-    "description": "Разбираем проектирование REST API и работу с индексами в PostgreSQL.",
-    "category": "lecture",
+    "location": "Исторический музей",
+    "description": "Познавательная лекция об истории и развитии города.",
+    "category": "culture",
     "created_at": "2026-11-19T10:00:00Z"
   }
 ]
@@ -130,14 +130,14 @@ CREATE INDEX IF NOT EXISTS idx_events_category_date ON events (category, event_d
   "event_date": "2026-12-01",
   "location": "Центральный парк, летняя сцена",
   "description": "Выступление студенческого джаз-бэнда. Вход свободный.",
-  "category": "concert"
+  "category": "concerts"
 }
 ```
 * **Ответ `POST` (`201 Created`):** объект созданного мероприятия с `id` и `created_at`.
 * **Ответ `PUT` (`200 OK`):** объект обновлённого мероприятия.
 
 #### 4. Формат ошибок (`400 Bad Request` и `404 Not Found`)
-При нарушении правил валидации (пустое название или место, длина > 200 символов, описание > 2000 символов, некорректная дата, неизвестная категория) сервер возвращает `400 Bad Request`:
+При нарушении правил валидации (пустое название или место, длина > 200 символов, описание > 2000 символов, некорректная дата, `date_from > date_to`, неизвестная категория) сервер возвращает `400 Bad Request`:
 ```json
 {
   "code": "VALIDATION_ERROR",
@@ -177,21 +177,21 @@ whenly/
 ├── docker-compose.yml       # Оркестрация контейнеров приложения и PostgreSQL 18
 ├── .gitignore
 ├── LICENSE
-├── task.md
 ├── db/
 │   ├── schema.sql           # Создание таблицы events и индексов
-│   └── seed.sql             # Тестовые данные (25 событий: прошлое, сегодня, будущее)
+│   └── seed.sql             # Тестовые данные (события в прошлом, сегодня и будущем)
 ├── backend/
 │   ├── go.mod
 │   ├── cmd/server/main.go
 │   └── internal/
-│       ├── models/          # Структуры Event, Category, ErrorResponse и валидация
-│       ├── repository/      # CRUD и динамические SQL-фильтры
-│       └── handlers/        # HTTP-обработчики эндпоинтов /api/*
+│       ├── models/          # Структуры Event, Category и фиксированный список категорий
+│       ├── repository/      # CRUD и динамические параметризованные SQL-фильтры
+│       └── handlers/        # HTTP-обработчики эндпоинтов /api/* и валидация ввода
 └── frontend/
     ├── package.json
     └── src/
-        ├── api/             # Функции запросов к /api/* и типы TypeScript
-        ├── components/      # Карточка, панель фильтров, модалка удаления, форма
-        └── pages/           # Главная страница афиши и страница деталей события
+        ├── App.tsx          # Основной экран афиши, панель фильтров и синхронизация с URL
+        ├── index.css        # Стили светлой/тёмной темы, карточек категорий и модальных окон
+        ├── api/             # Клиент запросов к /api/* и типы TypeScript
+        └── components/      # EventList, EventCard, EventDetails, EventForm, DeleteModal
 ```
