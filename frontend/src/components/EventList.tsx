@@ -5,7 +5,7 @@ import EventCard from './EventCard';
 interface EventListProps {
   events: Event[];
   categories: Category[];
-  onDetails: (id: number) => void;
+  isPast?: boolean;
   onEdit: (event: Event) => void;
   onDelete: (event: Event) => void;
 }
@@ -13,7 +13,7 @@ interface EventListProps {
 export default function EventList({
   events,
   categories,
-  onDetails,
+  isPast = false,
   onEdit,
   onDelete,
 }: EventListProps) {
@@ -33,7 +33,7 @@ export default function EventList({
           key={event.id}
           event={event}
           categories={categories}
-          onDetails={onDetails}
+          isPast={isPast}
           onEdit={onEdit}
           onDelete={onDelete}
         />

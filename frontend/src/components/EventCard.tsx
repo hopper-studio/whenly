@@ -1,10 +1,11 @@
 
+import { useState } from 'react';
 import type { Event, Category } from '../api/types';
 
 interface EventCardProps {
   event: Event;
   categories: Category[];
-  onDetails: (id: number) => void;
+  isPast?: boolean;
   onEdit: (event: Event) => void;
   onDelete: (event: Event) => void;
 }
@@ -12,10 +13,11 @@ interface EventCardProps {
 export default function EventCard({
   event,
   categories,
-  onDetails,
+  isPast = false,
   onEdit,
   onDelete,
 }: EventCardProps) {
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
   const category = categories.find(
     (item) => item.id === event.category
   );
@@ -29,14 +31,11 @@ export default function EventCard({
   });
 
   return (
-    <article className="event-card">
+    <article className={`event-card category-${event.category}${isPast ? ' is-past' : ''}`}>
       <div className="event-card-top">
         <span className="category-badge">
+          <span className="category-dot" />
           {category?.name ?? event.category}
-        </span>
-
-        <span className="event-date">
-          {formattedDate}
         </span>
       </div>
 
@@ -46,31 +45,26 @@ export default function EventCard({
         {event.location}
       </p>
 
-      <p className="event-description">
-        {event.description || 'Описание отсутствует'}
-      </p>
-
       <div className="event-actions">
+        <p className="event-date">{formattedDate}</p>
         <button
-          className="btn btn-primary"
-          onClick={() => onDetails(event.id)}
+          className="card-action description-toggle"
+          onClick={() => setDescriptionOpen((open) => !open)}
+          aria-expanded={descriptionOpen}
         >
-          Подробнее
+          {descriptionOpen ? 'Свернуть описание' : 'Развернуть описание'}
+          <span className={descriptionOpen ? 'chevron open' : 'chevron'} />
         </button>
 
-        <button
-          className="btn btn-secondary"
-          onClick={() => onEdit(event)}
-        >
-          Изменить
-        </button>
-
-        <button
-          className="btn btn-danger-outline"
-          onClick={() => onDelete(event)}
-        >
-          Удалить
-        </button>
+        {descriptionOpen && <p className="event-description">{event.description || 'Описание отсутствует'}</p>}
+        <div className="card-action-row">
+          <button className="card-action" onClick={() => onEdit(event)}>
+            Редактировать событие
+          </button>
+          <button className="card-action delete-action" onClick={() => onDelete(event)}>
+            Удалить
+          </button>
+        </div>
       </div>
     </article>
   );
