@@ -143,7 +143,7 @@ export default function EventForm({
               required
             >
               {categories.map((item) => (
-                <option key={item.id} value={item.id}>
+                <option className={`category-option category-${item.id}`} key={item.id} value={item.id}>
                   {item.name}
                 </option>
               ))}

@@ -1,9 +1,7 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
 /* vars */
 
 :root {
-  font-family: 'Inter', sans-serif;
+  font-family: Arial, Helvetica, sans-serif;
   color: #20233a;
   background: #f7f8fc;
 
@@ -666,3 +664,455 @@ button:disabled {
     flex: 1;
   }
 }
+
+:root {
+  font-family: Inter, Arial, sans-serif;
+  color: #f6f3ed;
+  background: #292b2d;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --primary: #9bc9be;
+  --primary-hover: #b6d8d0;
+  --primary-light: #405553;
+  --text: #f6f3ed;
+  --muted: #a8adad;
+  --border: #4a4e51;
+  --surface: #35373a;
+  --background: #292b2d;
+  --danger: #df8375;
+  --danger-light: #513c39;
+  --radius: 12px;
+  --shadow: 0 16px 50px #1119;
+}
+
+body { background: #292b2d; color: #f6f3ed; }
+button, input, textarea, select { color: inherit; }
+
+/* Administrator dashboard */
+.admin-app { min-height: 100vh; padding-top: 58px; }
+.topbar { height: 58px; position: fixed; z-index: 20; inset: 0 0 auto; display: flex; align-items: center; gap: 14px; padding: 0 24px; background: #213843; border-bottom: 1px solid #53656a; }
+.menu-button { width: 32px; height: 34px; display: grid; align-content: center; gap: 5px; background: transparent; border: 0; }
+.menu-button span { display: block; width: 20px; height: 2px; background: #b6d8d0; }
+.brand { position: absolute; left: 50%; transform: translateX(-50%); color: #fff5e9; text-decoration: none; font-size: 24px; font-weight: 800; letter-spacing: 1px; }
+.topbar-spacer { flex: 1; }
+.sidebar { position: fixed; z-index: 10; inset: 58px auto 0 0; width: 224px; display: flex; flex-direction: column; padding: 26px 12px 20px; background: #303235; border-right: 1px solid #4a4e51; }
+.nav-item, .sidebar-add { width: 100%; min-height: 40px; padding: 10px 12px; border: 0; border-radius: 6px; text-align: left; font-size: 14px; font-weight: 600; }
+.nav-item { background: #405553; color: #f6f3ed; }
+.nav-item.active { box-shadow: inset 3px 0 #92c8be; }
+.sidebar-actions { display: grid; gap: 10px; margin-top: 16px; }
+.sidebar-add, .add-event-button { background: #9bc9be; color: #1c3433; font-weight: 700; }
+.sidebar-add { text-align: center; }
+.about-link { margin: 28px 12px 0; color: #d7dad8; text-decoration: none; font-size: 14px; }
+.admin-main { width: min(1540px, calc(100% - 224px)); margin-left: 224px; padding: 38px clamp(22px, 3.2vw, 56px) 48px; }
+.page-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+.eyebrow { margin-bottom: 7px; color: #91b9b0; font-size: 10px; font-weight: 700; letter-spacing: 1.4px; }
+.page-heading h1 { font-size: clamp(26px, 2.5vw, 36px); letter-spacing: -.8px; }
+.add-event-button { display: none; min-height: 40px; padding: 0 16px; border: 0; border-radius: 7px; }
+.filter-bar { display: flex; align-items: end; gap: 10px; margin: 0 0 30px; }
+.filter-bar label { min-width: 145px; display: grid; gap: 5px; color: #c9cecb; font-size: 11px; }
+.filter-bar label span { font-size: 11px; }
+.filter-bar input, .filter-bar select { width: 100%; height: 39px; padding: 0 10px; background: #414447; color: #f6f3ed; border: 1px solid #62666a; border-radius: 7px; font-size: 13px; }
+.filter-bar .category-filter { min-width: 180px; }
+.filter-bar .sort-filter { min-width: 190px; }
+.filter-submit { height: 39px; padding: 0 22px; border: 0; border-radius: 7px; background: #9bc9be; color: #1c3433; font-weight: 700; }
+.filter-reset { height: 39px; padding: 0 8px; border: 0; background: transparent; color: #f6f3ed; font-size: 13px; font-weight: 600; }
+.events-section { padding: 0 0 28px; }
+.section-heading { align-items: end; margin-bottom: 14px; }
+.section-heading h2 { font-size: 22px; }
+.section-heading p { color: #a8adad; font-size: 12px; }
+.events-count { color: #adb2b0; font-size: 12px; }
+.events-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.event-card { --card-bg: #3a4b4d; min-width: 0; min-height: 210px; padding: 14px; display: flex; flex-direction: column; background: var(--card-bg); border: 1px solid #436769; border-radius: 11px; box-shadow: none; transition: transform .18s, border-color .18s; }
+.event-card:hover { transform: translateY(-2px); border-color: #87aaa4; box-shadow: none; }
+.category-badge { display: inline-flex; align-items: center; gap: 7px; width: fit-content; padding: 0; background: transparent; color: #e8efeb; font-size: 12px; }
+.category-dot { width: 9px; height: 9px; border-radius: 3px; background: #74b3a8; }
+.category-sport { --card-bg: #3a4b4d; border-color: #436769; }
+.category-sport .category-dot { background: #468d8b; }
+.category-exhibitions { --card-bg: #445353; border-color: #597976; }
+.category-exhibitions .category-dot { background: #74b3a8; }
+.category-entertainment, .category-open-days { --card-bg: #5c5546; border-color: #927e59; }
+.category-entertainment .category-dot, .category-open-days .category-dot { background: #edbe69; }
+.category-city-holidays, .category-concerts { --card-bg: #584443; border-color: #895851; }
+.category-city-holidays .category-dot, .category-concerts .category-dot { background: #da6d58; }
+.category-workshops { --card-bg: #605249; border-color: #9a775f; }
+.category-workshops .category-dot { background: #feaf76; }
+.category-cinema { --card-bg: #3a444c; border-color: #445765; }
+.category-cinema .category-dot { background: #668aa1; }
+.category-culture { --card-bg: #585550; border-color: #897f70; }
+.category-culture .category-dot { background: #dabf9b; }
+.event-card h3 { margin-top: 17px; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+.event-location { margin-top: 8px; color: #d5d9d7; font-size: 12px; line-height: 1.4; }
+.event-date { margin-top: 13px; color: #f6f3ed; font-size: 12px; font-weight: 700; }
+.event-actions { display: grid; gap: 6px; margin-top: auto; padding-top: 9px; }
+.card-action { width: 100%; min-height: 27px; padding: 4px 9px; display: flex; align-items: center; justify-content: space-between; border: 1px solid color-mix(in srgb, var(--card-bg), #111 32%); border-radius: 5px; background: var(--card-bg); color: #f6f3ed; text-align: left; font-size: 11px; font-weight: 600; }
+.edit-action { justify-content: flex-start; }
+.chevron { width: 8px; height: 8px; margin-right: 2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg) translateY(-2px); }
+.chevron.open { transform: rotate(225deg) translate(-1px, -1px); }
+.event-description { margin: 6px 0; min-height: auto; color: #d5d9d7; font-size: 12px; line-height: 1.55; }
+.card-utility-actions { display: flex; justify-content: space-between; padding: 2px 2px 0; }
+.text-action { padding: 2px; border: 0; background: none; color: #b6d8d0; font-size: 11px; }
+.danger-text { color: #e39b90; }
+.empty-state, .loading-state { padding: 34px 20px; background: #35373a; border-color: #555a5d; color: #b6bbba; }
+.empty-state h3 { color: #f6f3ed; }
+.past-section { padding-top: 22px; border-top: 1px solid #555a5d; }
+.modal-overlay { background: #15191bcc; backdrop-filter: blur(4px); }
+.modal { background: #35373a; color: #f6f3ed; border: 1px solid #555b5e; border-radius: 12px; }
+.modal h2, .details-description h3 { color: #f6f3ed; }
+.details-info { border-color: #555b5e; }
+.details-info span, .details-description p { color: #c0c6c3; }
+.form-modal input, .form-modal textarea, .form-modal select { background: #414447; color: #f6f3ed; border-color: #62666a; }
+.form-modal input:focus, .form-modal textarea:focus, .form-modal select:focus { border-color: #9bc9be; box-shadow: 0 0 0 3px #9bc9be22; }
+.form-modal .btn-primary, .details-modal .btn-primary { background: #9bc9be; color: #1c3433; }
+.form-modal .btn-secondary, .delete-modal .btn-secondary { background: #414447; color: #f6f3ed; }
+.delete-modal p { color: #c0c6c3; }
+.error-banner { margin: 0 0 20px; padding: 12px 14px; display: flex; justify-content: space-between; background: #513c39; border: 1px solid #895851; border-radius: 8px; color: #f3d9d2; font-size: 13px; }
+.error-banner button { border: 0; background: none; color: #f3d9d2; text-decoration: underline; }
+
+@media (max-width: 1350px) {
+  .events-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .filter-bar .sort-filter { display: none; }
+}
+@media (max-width: 1000px) {
+  .sidebar { width: 190px; }
+  .admin-main { width: calc(100% - 190px); margin-left: 190px; padding-inline: 24px; }
+  .events-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filter-bar { flex-wrap: wrap; }
+}
+@media (max-width: 650px) {
+  .admin-app { padding-top: 54px; }
+  .topbar { height: 54px; padding: 0 14px; }
+  .sidebar { position: static; width: auto; height: auto; padding: 10px 14px; border: 0; border-bottom: 1px solid #4a4e51; }
+  .sidebar-actions { display: grid; }
+  .about-link { display: none; }
+  .admin-main { width: 100%; margin: 0; padding: 25px 16px 34px; }
+  .page-heading { align-items: start; }
+  .page-heading h1 { font-size: 27px; }
+  .add-event-button { display: block; padding: 0 10px; font-size: 12px; }
+  .filter-bar { display: grid; grid-template-columns: 1fr 1fr; }
+  .filter-bar label, .filter-bar .category-filter { min-width: 0; }
+  .filter-bar .category-filter { grid-column: 1 / -1; }
+  .filter-submit { width: 100%; }
+  .filter-reset { justify-self: start; }
+  .events-grid { grid-template-columns: 1fr; }
+  .event-card { min-height: 196px; }
+}
+
+/* Collapsible navigation */
+.sidebar, .admin-main { transition: width .22s ease, margin-left .22s ease, padding-left .22s ease; }
+.sidebar.is-collapsed { display: none; }
+.admin-app:has(.sidebar.is-collapsed) .admin-main { width: 100%; margin-left: 0; }
+.menu-button:hover { opacity: .8; }
+.card-action-row { display: flex; gap: 6px; }
+.card-action-row .card-action:first-child { flex: 1 1 auto; min-width: 0; }
+.card-action-row .delete-action { flex: 0 0 76px; justify-content: center; }
+
+@media (max-width: 1000px) and (min-width: 651px) {
+  .admin-app:has(.sidebar.is-collapsed) .admin-main { width: 100%; margin-left: 0; }
+}
+@media (max-width: 650px) {
+  .sidebar.is-open { display: flex; }
+  .sidebar.is-collapsed { display: none; }
+  .admin-app:has(.sidebar.is-open) .admin-main { width: 100%; margin: 0; }
+  .admin-app:has(.sidebar.is-collapsed) .admin-main { width: 100%; margin: 0; }
+}
+
+/* Palette sampled from afisha-design.svg */
+:root {
+  --palette-ink: #213843;
+  --palette-ink-soft: #435760;
+  --palette-canvas: #fffcf8;
+  --palette-paper: #f3eee6;
+  --palette-line: #d9d3c9;
+  --palette-mint: #b6d8d0;
+  --palette-mint-strong: #468d8b;
+  --palette-sport: #dbe6dd;
+  --palette-exhibitions: #d4e2de;
+  --palette-entertainment: #fbeed6;
+  --palette-holiday: #ebd5cb;
+  --palette-concert: #f6dbd2;
+  --palette-workshop: #ffead9;
+  --palette-cinema: #d5dbdd;
+  --palette-culture: #e7d6be;
+  color: var(--palette-ink);
+  background: var(--palette-canvas);
+  --text: var(--palette-ink);
+  --muted: var(--palette-ink-soft);
+  --border: var(--palette-line);
+  --surface: var(--palette-canvas);
+  --background: var(--palette-canvas);
+  --primary: var(--palette-ink);
+  --primary-hover: #305f61;
+  --primary-light: var(--palette-mint);
+}
+body { background: var(--palette-canvas); color: var(--palette-ink); }
+.topbar { background: #213843; border-color: #435760; }
+.sidebar { background: var(--palette-paper); color: var(--palette-ink); border-color: var(--palette-line); }
+.nav-item { background: #dce8e2; color: var(--palette-ink); }
+.sidebar-add, .add-event-button, .filter-submit { background: var(--palette-mint); color: var(--palette-ink); }
+.about-link { color: var(--palette-ink-soft); }
+.eyebrow { color: #305f61; }
+.filter-bar label { color: var(--palette-ink-soft); }
+.filter-bar input, .filter-bar select { background: #fff; color: var(--palette-ink); border-color: var(--palette-line); }
+.filter-reset { color: var(--palette-ink); }
+.section-heading p, .events-count { color: var(--palette-ink-soft); }
+.event-card { --card-bg: var(--palette-canvas); color: var(--palette-ink); border-color: var(--palette-line); }
+.category-sport { --card-bg: var(--palette-sport); border-color: #9baca9; }
+.category-exhibitions { --card-bg: var(--palette-exhibitions); border-color: #9baca9; }
+.category-entertainment, .category-open-days { --card-bg: var(--palette-entertainment); border-color: #e7d6be; }
+.category-city-holidays { --card-bg: var(--palette-holiday); border-color: #cc9a89; }
+.category-concerts { --card-bg: var(--palette-concert); border-color: #e7a99a; }
+.category-workshops { --card-bg: var(--palette-workshop); border-color: #facdaa; }
+.category-cinema { --card-bg: var(--palette-cinema); border-color: #98a8b2; }
+.category-culture { --card-bg: var(--palette-culture); border-color: #e7d6be; }
+.category-badge { color: var(--palette-ink); }
+.event-card h3, .event-date { color: var(--palette-ink); }
+.event-location, .event-description { color: var(--palette-ink-soft); }
+.card-action { color: var(--palette-ink); border-color: color-mix(in srgb, var(--card-bg), var(--palette-ink) 24%); }
+.text-action { color: #305f61; }
+.danger-text { color: #a85139; }
+.empty-state, .loading-state { background: var(--palette-paper); border-color: var(--palette-line); color: var(--palette-ink-soft); }
+.empty-state h3 { color: var(--palette-ink); }
+.past-section { border-color: var(--palette-line); }
+.modal { background: var(--palette-canvas); color: var(--palette-ink); border-color: var(--palette-line); }
+.modal h2, .details-description h3 { color: var(--palette-ink); }
+.details-info { border-color: var(--palette-line); }
+.details-info span, .details-description p, .delete-modal p { color: var(--palette-ink-soft); }
+.form-modal input, .form-modal textarea, .form-modal select { background: #fff; color: var(--palette-ink); border-color: var(--palette-line); }
+.form-modal .btn-primary, .details-modal .btn-primary { background: var(--palette-ink); color: var(--palette-canvas); }
+.form-modal .btn-secondary, .delete-modal .btn-secondary { background: var(--palette-paper); color: var(--palette-ink); }
+.error-banner { background: #f6dbd2; border-color: #e7a99a; color: var(--palette-ink); }
+.error-banner button { color: var(--palette-ink); }
+.theme-toggle { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid #ffffff3d; border-radius: 50%; background: transparent; color: #fff5e9; font-size: 19px; line-height: 1; }
+.theme-toggle:hover { background: #ffffff1a; }
+
+.admin-app.theme-dark {
+  --palette-canvas: #292b2d;
+  --palette-paper: #303235;
+  --palette-line: #4a4e51;
+  --palette-ink: #f6f3ed;
+  --palette-ink-soft: #c0c6c3;
+  --palette-mint: #9bc9be;
+  --palette-sport: #3a4b4d;
+  --palette-exhibitions: #445353;
+  --palette-entertainment: #5c5546;
+  --palette-holiday: #4e3f3c;
+  --palette-concert: #584443;
+  --palette-workshop: #605249;
+  --palette-cinema: #3a444c;
+  --palette-culture: #585550;
+  background: #292b2d;
+  color: #f6f3ed;
+}
+.theme-dark .sidebar { background: #303235; border-color: #4a4e51; }
+.theme-dark .nav-item { background: #405553; color: #f6f3ed; }
+.theme-dark .sidebar-add, .theme-dark .add-event-button, .theme-dark .filter-submit { background: #9bc9be; color: #1c3433; }
+.theme-dark .about-link, .theme-dark .filter-bar label { color: #c0c6c3; }
+.theme-dark .filter-bar input, .theme-dark .filter-bar select { background: #414447; color: #f6f3ed; border-color: #62666a; }
+.theme-dark .filter-reset, .theme-dark .section-heading p, .theme-dark .events-count { color: #c0c6c3; }
+.theme-dark .event-card { border-color: #62666a; }
+.theme-dark .category-sport { border-color: #436769; }
+.theme-dark .category-exhibitions { border-color: #597976; }
+.theme-dark .category-entertainment, .theme-dark .category-open-days { border-color: #927e59; }
+.theme-dark .category-city-holidays { border-color: #714b42; }
+.theme-dark .category-concerts { border-color: #895851; }
+.theme-dark .category-workshops { border-color: #9a775f; }
+.theme-dark .category-cinema { border-color: #445765; }
+.theme-dark .category-culture { border-color: #897f70; }
+.theme-dark .category-badge, .theme-dark .event-card h3, .theme-dark .event-date { color: #f6f3ed; }
+.theme-dark .event-location, .theme-dark .event-description { color: #d5d9d7; }
+.theme-dark .card-action { color: #f6f3ed; }
+.theme-dark .text-action { color: #b6d8d0; }
+.theme-dark .danger-text { color: #e39b90; }
+.theme-dark .empty-state, .theme-dark .loading-state { background: #35373a; border-color: #555a5d; color: #b6bbba; }
+.theme-dark .empty-state h3 { color: #f6f3ed; }
+.theme-dark .modal { background: #35373a; color: #f6f3ed; border-color: #555b5e; }
+.theme-dark .modal h2, .theme-dark .details-description h3 { color: #f6f3ed; }
+.theme-dark .details-info { border-color: #555b5e; }
+.theme-dark .details-info span, .theme-dark .details-description p, .theme-dark .delete-modal p { color: #c0c6c3; }
+.theme-dark .form-modal input, .theme-dark .form-modal textarea, .theme-dark .form-modal select { background: #414447; color: #f6f3ed; border-color: #62666a; }
+.theme-dark .form-modal .btn-primary, .theme-dark .details-modal .btn-primary { background: #9bc9be; color: #1c3433; }
+.theme-dark .form-modal .btn-secondary, .theme-dark .delete-modal .btn-secondary { background: #414447; color: #f6f3ed; }
+.theme-dark .error-banner { background: #513c39; border-color: #895851; color: #f3d9d2; }
+.theme-dark .error-banner button { color: #f3d9d2; }
+
+/* Final interface tokens and typography from afisha-colors-fonts.pdf */
+:root { font-family: Arial, Helvetica, sans-serif; color: #213843; background: #fff9f2; }
+body { background: #fff9f2; color: #213843; font-family: Arial, Helvetica, sans-serif; }
+.admin-app { background: #fff9f2; color: #213843; font-family: Arial, Helvetica, sans-serif; }
+.topbar { background: #213843; border-color: #213843; }
+.brand { color: #fff5e9; font-size: 32px; }
+.menu-button span { background: #b6d8d0; }
+.sidebar { background: #f3ebdd; border-color: #d9d3c9; }
+.nav-item { min-height: 41px; background: transparent; color: #213843; font-size: 16px; font-weight: 400; }
+.nav-item.active { background: #dbe6dd; box-shadow: inset 3px 0 #468d8b; font-weight: 700; }
+.sidebar-add, .add-event-button { background: #305f61; color: #fff; font-size: 15px; }
+.about-link { color: #213843; font-size: 16px; }
+.admin-main { background: #fff9f2; }
+.eyebrow { color: #435760; }
+.page-heading h1 { font-size: 36px; font-weight: 700; }
+.filter-bar label { color: #213843; font-size: 15px; }
+.filter-bar label span { font-size: 15px; }
+.filter-bar input, .filter-bar select { height: 40px; background: #fffcf8; color: #213843; border-color: #d9d3c9; font-size: 15px; }
+.filter-bar .sort-filter > span { font-size: 15px; font-weight: 700; }
+.filter-submit { background: #305f61; color: #fff; font-size: 16px; font-weight: 700; }
+.filter-reset { color: #213843; font-size: 15px; font-weight: 600; }
+.section-heading h2 { font-size: 26px; font-weight: 700; }
+.section-heading p { color: #435760; font-size: 14px; }
+.events-count { color: #435760; }
+.event-card { background: var(--card-bg, #fff9f2); border-color: var(--card-border, #d9d3c9); color: #213843; }
+.theme-dark .event-card { border-color: var(--card-border, #62666A); }
+.event-card h3 { margin-top: 17px; color: #213843; font-size: 18.5px; font-weight: 700; }
+.category-badge { color: var(--category-mark, #213843); font-size: 13px; font-weight: 700; }
+.category-dot { background: var(--category-mark, #468d8b); }
+.event-location { color: #435760; font-size: 14px; }
+.event-date { color: #213843; font-size: 14px; font-weight: 700; }
+.event-card .category-badge { color: var(--category-mark); }
+.event-card .category-dot { background: var(--category-mark); }
+.event-description { color: #435760; font-size: 15.5px; font-weight: 400; }
+.card-action { min-height: 30px; background: var(--button-bg, #f3eee6); border-color: var(--card-border, #d9d3c9); color: #213843; font-size: 13.5px; font-weight: 700; }
+.card-action-row .delete-action { flex-basis: 76px; }
+.empty-state, .loading-state { background: #fffcf8; border-color: #d9d3c9; color: #435760; }
+.empty-state h3 { color: #213843; }
+.past-section { border-color: #d9d3c9; }
+.modal { background: #fff9f2; color: #213843; border-color: #d9d3c9; }
+.modal h2, .details-description h3 { color: #213843; }
+.details-info { border-color: #d9d3c9; }
+.details-info span, .details-description p, .delete-modal p { color: #435760; }
+.form-modal input, .form-modal textarea, .form-modal select { background: #fffcf8; color: #213843; border-color: #d9d3c9; }
+.form-modal .btn-primary, .details-modal .btn-primary { background: #305f61; color: #fff; }
+.form-modal .btn-secondary, .delete-modal .btn-secondary { background: #f3eee6; color: #213843; }
+.theme-toggle { border-color: #b6d8d0; color: #fff5e9; }
+
+/* Upcoming light category cards: mark, card, border, action button. */
+.event-card.category-concerts { --category-mark:#DA6D58; --card-bg:#F6DBD2; --card-border:#E7A99A; --button-bg:#F2C7BB; }
+.event-card.category-workshops { --category-mark:#FEAF76; --card-bg:#FFEAD9; --card-border:#FACDAA; --button-bg:#FFDEC5; }
+.event-card.category-sport { --category-mark:#468D8B; --card-bg:#D4E2DE; --card-border:#97BBB5; --button-bg:#BED3CD; }
+.event-card.category-humor { --category-mark:#B76C78; --card-bg:#EEDBDA; --card-border:#D4A9AB; --button-bg:#E6C7C6; }
+.event-card.category-open-days { --category-mark:#8C9A69; --card-bg:#E5E5D6; --card-border:#BDC2A3; --button-bg:#D7D7C1; }
+.event-card.category-entertainment { --category-mark:#EDBE69; --card-bg:#FBEED6; --card-border:#F1D5A3; --button-bg:#F9E4C1; }
+.event-card.category-culture { --category-mark:#DABF9B; --card-bg:#F6EEE2; --card-border:#E7D6BE; --button-bg:#F2E4D2; }
+.event-card.category-exhibitions { --category-mark:#74B3A8; --card-bg:#DFEBE5; --card-border:#B0CFC5; --button-bg:#CEE0D7; }
+.event-card.category-city-holidays { --category-mark:#A85139; --card-bg:#EBD5CB; --card-border:#CC9A89; --button-bg:#E1BEB0; }
+.event-card.category-cinema { --category-mark:#476B84; --card-bg:#D5DBDD; --card-border:#98A8B2; --button-bg:#BFC7CA; }
+.event-card.category-excursions { --category-mark:#345F55; --card-bg:#D0D8D2; --card-border:#8DA298; --button-bg:#B8C2BA; }
+.category-option.category-concerts { color:#DA6D58; }
+.category-option.category-workshops { color:#FEAF76; }
+.category-option.category-sport { color:#468D8B; }
+.category-option.category-humor { color:#B76C78; }
+.category-option.category-open-days { color:#8C9A69; }
+.category-option.category-entertainment { color:#EDBE69; }
+.category-option.category-culture { color:#DABF9B; }
+.category-option.category-exhibitions { color:#74B3A8; }
+.category-option.category-city-holidays { color:#A85139; }
+.category-option.category-cinema { color:#476B84; }
+.category-option.category-excursions { color:#345F55; }
+.category-select.category-concerts { color:#DA6D58; }
+.category-select.category-workshops { color:#FEAF76; }
+.category-select.category-sport { color:#468D8B; }
+.category-select.category-humor { color:#B76C78; }
+.category-select.category-open-days { color:#8C9A69; }
+.category-select.category-entertainment { color:#EDBE69; }
+.category-select.category-culture { color:#DABF9B; }
+.category-select.category-exhibitions { color:#74B3A8; }
+.category-select.category-city-holidays { color:#A85139; }
+.category-select.category-cinema { color:#476B84; }
+.category-select.category-excursions { color:#345F55; }
+
+/* Past light category cards. */
+.event-card.is-past.category-concerts { --category-mark:#BB978E; --card-bg:#EEE6E1; --card-border:#D6C0B7; --button-bg:#E1D3CC; }
+.event-card.is-past.category-workshops { --category-mark:#C8AF99; --card-bg:#F0E9E2; --card-border:#DDCDBD; --button-bg:#E6DBD0; }
+.event-card.is-past.category-sport { --category-mark:#85A3A1; --card-bg:#E6E8E3; --card-border:#B9C6C1; --button-bg:#CED7D3; }
+.event-card.is-past.category-humor { --category-mark:#AE979A; --card-bg:#ECE6E2; --card-border:#CFC0BD; --button-bg:#DDD3D1; }
+.event-card.is-past.category-open-days { --category-mark:#9FA795; --card-bg:#EAE8E2; --card-border:#C7C9BB; --button-bg:#D8D8CF; }
+.event-card.is-past.category-entertainment { --category-mark:#C1B495; --card-bg:#EFEAE2; --card-border:#D9D0BB; --button-bg:#E3DDCF; }
+.event-card.is-past.category-culture { --category-mark:#BBB5A7; --card-bg:#EEEAE4; --card-border:#D6D0C4; --button-bg:#E1DDD5; }
+.event-card.is-past.category-exhibitions { --category-mark:#96B0AB; --card-bg:#E9EAE5; --card-border:#C2CDC7; --button-bg:#D4DCD7; }
+.event-card.is-past.category-city-holidays { --category-mark:#A98D83; --card-bg:#EBE5DF; --card-border:#CCBBB1; --button-bg:#DBCFC9; }
+.event-card.is-past.category-cinema { --category-mark:#86979E; --card-bg:#E6E6E3; --card-border:#BAC0C0; --button-bg:#CFD3D2; }
+.event-card.is-past.category-excursions { --category-mark:#7F928D; --card-bg:#E5E5E0; --card-border:#B6BDB6; --button-bg:#CCD1CC; }
+
+/* Dark interface palette. */
+.admin-app.theme-dark { background:#35373A; color:#F6F3ED; }
+.theme-dark .sidebar { background:#303235; border-color:#62666A; }
+.theme-dark .nav-item { color:#F6F3ED; }
+.theme-dark .nav-item.active { background:#405553; box-shadow:inset 3px 0 #92C8BE; }
+.theme-dark .sidebar-add, .theme-dark .add-event-button { background:#9BC9BE; color:#1C3433; }
+.theme-dark .about-link, .theme-dark .filter-bar label { color:#F6F3ED; }
+.theme-dark .admin-main { background:#35373A; color:#F6F3ED; }
+.theme-dark .eyebrow { color:#CBD7D2; }
+.theme-dark .filter-bar input, .theme-dark .filter-bar select { background:#414447; color:#F6F3ED; border-color:#62666A; }
+.theme-dark .filter-submit { background:#9BC9BE; color:#1C3433; }
+.theme-dark .filter-reset, .theme-dark .section-heading p, .theme-dark .events-count { color:#D5D9D7; }
+.theme-dark .event-card { color:#F6F3ED; }
+.theme-dark .event-card h3, .theme-dark .event-date { color:#F6F3ED; }
+.theme-dark .event-location, .theme-dark .event-description { color:#D5D9D7; }
+.theme-dark .card-action { color:#F6F3ED; }
+.theme-dark .empty-state, .theme-dark .loading-state { background:#414447; border-color:#62666A; color:#D5D9D7; }
+.theme-dark .empty-state h3 { color:#F6F3ED; }
+.theme-dark .modal { background:#35373A; color:#F6F3ED; border-color:#62666A; }
+.theme-dark .modal h2, .theme-dark .details-description h3 { color:#F6F3ED; }
+.theme-dark .details-info { border-color:#62666A; }
+.theme-dark .details-info span, .theme-dark .details-description p, .theme-dark .delete-modal p { color:#D5D9D7; }
+.theme-dark .form-modal input, .theme-dark .form-modal textarea, .theme-dark .form-modal select { background:#414447; color:#F6F3ED; border-color:#62666A; }
+.theme-dark .form-modal .btn-primary, .theme-dark .details-modal .btn-primary { background:#9BC9BE; color:#1C3433; }
+.theme-dark .form-modal .btn-secondary, .theme-dark .delete-modal .btn-secondary { background:#414447; color:#F6F3ED; }
+
+/* Upcoming dark category cards. */
+.theme-dark .event-card.category-concerts { --category-mark:#DA6D58; --card-bg:#584443; --card-border:#895851; --button-bg:#694843; }
+.theme-dark .event-card.category-workshops { --category-mark:#FEAF76; --card-bg:#605249; --card-border:#9A775F; --button-bg:#755E4C; }
+.theme-dark .event-card.category-sport { --category-mark:#468D8B; --card-bg:#3A4B4D; --card-border:#436769; --button-bg:#395353; }
+.theme-dark .event-card.category-humor { --category-mark:#B76C78; --card-bg:#514449; --card-border:#785860; --button-bg:#5E484D; }
+.theme-dark .event-card.category-open-days { --category-mark:#8C9A69; --card-bg:#484E46; --card-border:#646D59; --button-bg:#505748; }
+.theme-dark .event-card.category-entertainment { --category-mark:#EDBE69; --card-bg:#5C5546; --card-border:#927E59; --button-bg:#706348; }
+.theme-dark .event-card.category-culture { --category-mark:#DABF9B; --card-bg:#585550; --card-border:#897F70; --button-bg:#696359; }
+.theme-dark .event-card.category-exhibitions { --category-mark:#74B3A8; --card-bg:#445353; --card-border:#597976; --button-bg:#485F5D; }
+.theme-dark .event-card.category-city-holidays { --category-mark:#A85139; --card-bg:#4E3F3C; --card-border:#714B42; --button-bg:#593F38; }
+.theme-dark .event-card.category-cinema { --category-mark:#476B84; --card-bg:#3A444C; --card-border:#445765; --button-bg:#394751; }
+.theme-dark .event-card.category-excursions { --category-mark:#345F55; --card-bg:#364242; --card-border:#3B524F; --button-bg:#334442; }
+
+/* Past dark category cards. */
+.theme-dark .event-card.is-past.category-concerts { --category-mark:#BB978E; --card-bg:#454446; --card-border:#5D595A; --button-bg:#4B4747; }
+.theme-dark .event-card.is-past.category-workshops { --category-mark:#C8AF99; --card-bg:#464647; --card-border:#605E5C; --button-bg:#4D4C49; }
+.theme-dark .event-card.is-past.category-sport { --category-mark:#85A3A1; --card-bg:#3F4548; --card-border:#515B5E; --button-bg:#414A4B; }
+.theme-dark .event-card.is-past.category-humor { --category-mark:#AE979A; --card-bg:#434447; --card-border:#5A595C; --button-bg:#48474A; }
+.theme-dark .event-card.is-past.category-open-days { --category-mark:#9FA795; --card-bg:#424546; --card-border:#575C5B; --button-bg:#464A49; }
+.theme-dark .event-card.is-past.category-entertainment { --category-mark:#C1B495; --card-bg:#454746; --card-border:#5E5F5B; --button-bg:#4C4D49; }
+.theme-dark .event-card.is-past.category-culture { --category-mark:#BBB5A7; --card-bg:#454748; --card-border:#5D605F; --button-bg:#4B4D4C; }
+.theme-dark .event-card.is-past.category-exhibitions { --category-mark:#96B0AB; --card-bg:#414649; --card-border:#555E60; --button-bg:#444C4D; }
+.theme-dark .event-card.is-past.category-city-holidays { --category-mark:#A98D83; --card-bg:#434344; --card-border:#595657; --button-bg:#474646; }
+.theme-dark .event-card.is-past.category-cinema { --category-mark:#86979E; --card-bg:#3F4447; --card-border:#51595D; --button-bg:#41474A; }
+.theme-dark .event-card.is-past.category-excursions { --category-mark:#7F928D; --card-bg:#3F4345; --card-border:#4F5759; --button-bg:#404747; }
+
+/* Keep page and form scrolling, but hide the browser scrollbar track. */
+html, body, .modal-overlay, .modal { scrollbar-width: none; -ms-overflow-style: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar, .modal-overlay::-webkit-scrollbar, .modal::-webkit-scrollbar { display: none; }
+
+@media (max-width: 650px) {
+  .brand { font-size: 24px; }
+  .page-heading h1 { font-size: 30px; }
+  .section-heading h2 { font-size: 23px; }
+}
+
+.category-option.category-concerts, .category-select.category-concerts { color:#DA6D58; }
+.category-option.category-workshops, .category-select.category-workshops { color:#FEAF76; }
+.category-option.category-sport, .category-select.category-sport { color:#468D8B; }
+.category-option.category-humor, .category-select.category-humor { color:#B76C78; }
+.category-option.category-open-days, .category-select.category-open-days { color:#8C9A69; }
+.category-option.category-entertainment, .category-select.category-entertainment { color:#EDBE69; }
+.category-option.category-culture, .category-select.category-culture { color:#DABF9B; }
+.category-option.category-exhibitions, .category-select.category-exhibitions { color:#74B3A8; }
+.category-option.category-city-holidays, .category-select.category-city-holidays { color:#A85139; }
+.category-option.category-cinema, .category-select.category-cinema { color:#476B84; }
+.category-option.category-excursions, .category-select.category-excursions { color:#345F55; }
+.theme-dark .category-option.category-concerts, .theme-dark .category-select.category-concerts { color:#DA6D58; }
+.theme-dark .category-option.category-workshops, .theme-dark .category-select.category-workshops { color:#FEAF76; }
+.theme-dark .category-option.category-sport, .theme-dark .category-select.category-sport { color:#468D8B; }
+.theme-dark .category-option.category-humor, .theme-dark .category-select.category-humor { color:#B76C78; }
+.theme-dark .category-option.category-open-days, .theme-dark .category-select.category-open-days { color:#8C9A69; }
+.theme-dark .category-option.category-entertainment, .theme-dark .category-select.category-entertainment { color:#EDBE69; }
+.theme-dark .category-option.category-culture, .theme-dark .category-select.category-culture { color:#DABF9B; }
+.theme-dark .category-option.category-exhibitions, .theme-dark .category-select.category-exhibitions { color:#74B3A8; }
+.theme-dark .category-option.category-city-holidays, .theme-dark .category-select.category-city-holidays { color:#A85139; }
+.theme-dark .category-option.category-cinema, .theme-dark .category-select.category-cinema { color:#476B84; }
+.theme-dark .category-option.category-excursions, .theme-dark .category-select.category-excursions { color:#345F55; }
+
