@@ -3,6 +3,8 @@ package events
 import (
 	"errors"
 	"net/http"
+	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -11,7 +13,44 @@ import (
 
 func GetAllEvents(w http.ResponseWriter, r *http.Request, repo *repository.EventRepository) {
 	const errorMessage = "Не удалось получить список событий"
-	events, err := repo.List(r.Context())
+	query := r.URL.Query()
+
+	dateFrom := query.Get("date_from")
+	dateTo := query.Get("date_to")
+
+	fields := make(map[string]string)
+	if dateFrom != "" {
+		if date, err := time.Parse(time.DateOnly, dateFrom); err != nil || date.Year() < 1 {
+			fields["date_from"] = "Укажите корректную дату в формате ГГГГ-ММ-ДД"
+		}
+	}
+	if dateTo != "" {
+		if date, err := time.Parse(time.DateOnly, dateTo); err != nil || date.Year() < 1 {
+			fields["date_to"] = "Укажите корректную дату в формате ГГГГ-ММ-ДД"
+		}
+	}
+	if len(fields) > 0 {
+		writeValidationError(w, fields)
+		return
+	}
+
+	sortParam := query.Get("sort")
+	orderParam := query.Get("order")
+	if orderParam == "" && (strings.EqualFold(sortParam, "asc") || strings.EqualFold(sortParam, "desc")) {
+		orderParam = sortParam
+		sortParam = "event_date"
+	}
+
+	filter := repository.EventFilter{
+		Category: query.Get("category"),
+		DateFrom: dateFrom,
+		DateTo:   dateTo,
+		Upcoming: query.Get("upcoming") == "true" || query.Get("upcoming") == "1",
+		Sort:     sortParam,
+		Order:    orderParam,
+	}
+
+	events, err := repo.List(r.Context(), filter)
 	if err != nil {
 		writeInternalError(w, errorMessage, err)
 		return
@@ -26,9 +65,9 @@ func GetAllEvents(w http.ResponseWriter, r *http.Request, repo *repository.Event
 		}
 		response = append(response, item)
 	}
-
 	writeJSON(w, http.StatusOK, response)
 }
+
 
 func GetEventById(w http.ResponseWriter, r *http.Request, repo *repository.EventRepository) {
 	id, ok := readEventID(w, r)
