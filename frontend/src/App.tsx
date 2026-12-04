@@ -45,6 +45,13 @@ function writeFiltersToUrl(next: EventFilters) {
   window.history.replaceState(null, '', nextUrl);
 }
 
+function isCompleteDate(value: string): boolean {
+  if (!value) return true;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const year = Number(value.slice(0, 4));
+  return year >= 1000;
+}
+
 export default function App() {
   const [initialFilters] = useState<EventFilters>(() => readFiltersFromUrl());
 
@@ -106,21 +113,32 @@ export default function App() {
     void refresh(next);
   }
 
-  function applyFilters() {
-    const next: EventFilters = { sort: filters.sort ?? 'asc' };
-    if (dateFrom) next.date_from = dateFrom;
-    if (dateTo) next.date_to = dateTo;
-    if (category) next.category = category;
-    if (upcomingOnly) next.upcoming = true;
+  function handleDateFromChange(nextValue: string) {
+    setDateFrom(nextValue);
+    if (!isCompleteDate(nextValue)) return;
+
+    const next: EventFilters = { ...filters };
+    if (nextValue) next.date_from = nextValue;
+    else delete next.date_from;
     commitFilters(next);
   }
 
-  function resetFilters() {
-    setDateFrom('');
-    setDateTo('');
-    setCategory('');
-    setUpcomingOnly(false);
-    commitFilters({ sort: 'asc' });
+  function handleDateToChange(nextValue: string) {
+    setDateTo(nextValue);
+    if (!isCompleteDate(nextValue)) return;
+
+    const next: EventFilters = { ...filters };
+    if (nextValue) next.date_to = nextValue;
+    else delete next.date_to;
+    commitFilters(next);
+  }
+
+  function handleCategoryChange(nextCategory: string) {
+    setCategory(nextCategory);
+    const next: EventFilters = { ...filters };
+    if (nextCategory) next.category = nextCategory;
+    else delete next.category;
+    commitFilters(next);
   }
 
   function handleSortChange(nextSort: 'asc' | 'desc') {
@@ -133,6 +151,14 @@ export default function App() {
     if (checked) next.upcoming = true;
     else delete next.upcoming;
     commitFilters(next);
+  }
+
+  function resetFilters() {
+    setDateFrom('');
+    setDateTo('');
+    setCategory('');
+    setUpcomingOnly(false);
+    commitFilters({ sort: 'asc' });
   }
 
   async function saveEvent(data: EventInput) {
@@ -231,13 +257,7 @@ export default function App() {
           </button>
         </div>
 
-        <form
-          className="filter-bar"
-          onSubmit={(event) => {
-            event.preventDefault();
-            applyFilters();
-          }}
-        >
+        <div className="filter-bar" role="search">
           <label>
             <span>Дата с</span>
             <input
@@ -245,7 +265,7 @@ export default function App() {
               type="date"
               max={dateTo || undefined}
               value={dateFrom}
-              onChange={(event) => setDateFrom(event.target.value)}
+              onChange={(event) => handleDateFromChange(event.target.value)}
             />
           </label>
 
@@ -256,7 +276,7 @@ export default function App() {
               type="date"
               min={dateFrom || undefined}
               value={dateTo}
-              onChange={(event) => setDateTo(event.target.value)}
+              onChange={(event) => handleDateToChange(event.target.value)}
             />
           </label>
 
@@ -265,7 +285,7 @@ export default function App() {
             <select
               className={category ? `category-select category-${category}` : 'category-select'}
               value={category}
-              onChange={(event) => setCategory(event.target.value)}
+              onChange={(event) => handleCategoryChange(event.target.value)}
             >
               <option value="">Все категории</option>
               {categories.map((item) => (
@@ -300,9 +320,10 @@ export default function App() {
             <span>Только предстоящие</span>
           </label>
 
-          <button type="submit" className="filter-submit">Найти</button>
-          <button type="button" className="filter-reset" onClick={resetFilters}>Сбросить</button>
-        </form>
+          <button type="button" className="filter-reset" onClick={resetFilters}>
+            Сбросить
+          </button>
+        </div>
 
         {error && (
           <div className="error-banner" role="alert">
