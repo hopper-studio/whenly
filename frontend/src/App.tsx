@@ -32,13 +32,21 @@ function readFiltersFromUrl(): EventFilters {
   return next;
 }
 
-function writeFiltersToUrl(next: EventFilters) {
+function readEventIdFromUrl(): number | null {
+  const raw = new URLSearchParams(window.location.search).get('event');
+  if (!raw) return null;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function writeStateToUrl(nextFilters: EventFilters, eventId: number | null) {
   const params = new URLSearchParams();
-  if (next.category) params.set('category', next.category);
-  if (next.date_from) params.set('date_from', next.date_from);
-  if (next.date_to) params.set('date_to', next.date_to);
-  if (next.upcoming) params.set('upcoming', 'true');
-  if (next.sort && next.sort !== 'asc') params.set('sort', next.sort);
+  if (nextFilters.category) params.set('category', nextFilters.category);
+  if (nextFilters.date_from) params.set('date_from', nextFilters.date_from);
+  if (nextFilters.date_to) params.set('date_to', nextFilters.date_to);
+  if (nextFilters.upcoming) params.set('upcoming', 'true');
+  if (nextFilters.sort && nextFilters.sort !== 'asc') params.set('sort', nextFilters.sort);
+  if (eventId !== null) params.set('event', String(eventId));
 
   const query = params.toString();
   const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
@@ -54,6 +62,7 @@ function isCompleteDate(value: string): boolean {
 
 export default function App() {
   const [initialFilters] = useState<EventFilters>(() => readFiltersFromUrl());
+  const [initialEventId] = useState<number | null>(() => readEventIdFromUrl());
 
   const [events, setEvents] = useState<Event[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -68,6 +77,7 @@ export default function App() {
   const [upcomingOnly, setUpcomingOnly] = useState(Boolean(initialFilters.upcoming));
 
   const [editing, setEditing] = useState<Event | null>(null);
+  const [activeEventId, setActiveEventId] = useState<number | null>(initialEventId);
   const [viewing, setViewing] = useState<Event | null>(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState('');
@@ -98,18 +108,50 @@ export default function App() {
     }
   }
 
+  async function showDetails(id: number) {
+    setActiveEventId(id);
+    writeStateToUrl(filters, id);
+    setViewing(null);
+    setDetailsError('');
+    setDetailsLoading(true);
+    try {
+      setViewing(await getEventById(id));
+    } catch (err) {
+      const apiError = err as ValidationError;
+      if (apiError?.code === 'NOT_FOUND') {
+        setDetailsError('Мероприятие не найдено или было удалено.');
+      } else {
+        setDetailsError('Не удалось загрузить мероприятие. Попробуйте позже.');
+      }
+    } finally {
+      setDetailsLoading(false);
+    }
+  }
+
+  function closeDetails() {
+    setActiveEventId(null);
+    writeStateToUrl(filters, null);
+    setViewing(null);
+    setDetailsError('');
+    setDetailsLoading(false);
+  }
+
   useEffect(() => {
     getCategories()
       .then(setCategories)
       .catch(() => setError('Не удалось загрузить категории.'));
 
     void refresh(initialFilters);
+
+    if (initialEventId !== null) {
+      void showDetails(initialEventId);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function commitFilters(next: EventFilters) {
     setFilters(next);
-    writeFiltersToUrl(next);
+    writeStateToUrl(next, activeEventId);
     void refresh(next);
   }
 
@@ -171,28 +213,13 @@ export default function App() {
 
   async function confirmDelete() {
     if (!deleting) return;
-    await deleteEvent(deleting.id);
-    setEvents((current) => current.filter((event) => event.id !== deleting.id));
-    setDeleting(null);
-  }
-
-  async function showDetails(id: number) {
-    setViewing(null);
-    setDetailsError('');
-    setDetailsLoading(true);
-    try {
-      setViewing(await getEventById(id));
-    } catch {
-      setDetailsError('Не удалось загрузить мероприятие. Попробуйте позже.');
-    } finally {
-      setDetailsLoading(false);
+    const deletedId = deleting.id;
+    await deleteEvent(deletedId);
+    setEvents((current) => current.filter((event) => event.id !== deletedId));
+    if (activeEventId === deletedId) {
+      closeDetails();
     }
-  }
-
-  function closeDetails() {
-    setViewing(null);
-    setDetailsError('');
-    setDetailsLoading(false);
+    setDeleting(null);
   }
 
   return (
@@ -200,6 +227,7 @@ export default function App() {
       <header className="topbar">
         <button
           className="menu-button"
+          type="button"
           aria-label={sidebarOpen ? 'Свернуть меню' : 'Развернуть меню'}
           aria-expanded={sidebarOpen}
           aria-controls="admin-sidebar"
