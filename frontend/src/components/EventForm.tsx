@@ -1,9 +1,9 @@
-
 import { useState, type FormEvent } from 'react';
 import type {
   Event,
   EventInput,
   Category,
+  ValidationError,
 } from '../api/types';
 
 interface EventFormProps {
@@ -33,29 +33,28 @@ export default function EventForm({
     initialEvent?.category ?? categories[0]?.id ?? ''
   );
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError('');
+    setFieldErrors({});
 
-    if (!title.trim() || !location.trim() || !eventDate) {
-      setError('Заполните все обязательные поля');
-      return;
-    }
+    const nextFieldErrors: Record<string, string> = {};
+    if (!title.trim()) nextFieldErrors.title = 'Заполните название мероприятия';
+    else if (title.trim().length > 200) nextFieldErrors.title = 'Название не должно превышать 200 символов';
 
-    if (title.trim().length > 200) {
-      setError('Название не должно превышать 200 символов');
-      return;
-    }
+    if (!eventDate) nextFieldErrors.event_date = 'Укажите дату проведения';
 
-    if (location.trim().length > 200) {
-      setError('Место не должно превышать 200 символов');
-      return;
-    }
+    if (!location.trim()) nextFieldErrors.location = 'Укажите место проведения';
+    else if (location.trim().length > 200) nextFieldErrors.location = 'Место не должно превышать 200 символов';
 
-    if (description.length > 2000) {
-      setError('Описание не должно превышать 2000 символов');
+    if (description.length > 2000) nextFieldErrors.description = 'Описание не должно превышать 2000 символов';
+    if (!category) nextFieldErrors.category = 'Выберите категорию';
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
       return;
     }
 
@@ -70,8 +69,12 @@ export default function EventForm({
     try {
       setSubmitting(true);
       await onSubmit(data);
-    } catch {
-      setError('Не удалось сохранить мероприятие');
+    } catch (err) {
+      const apiError = err as ValidationError;
+      if (apiError?.fields) {
+        setFieldErrors(apiError.fields);
+      }
+      setError(apiError?.message || 'Не удалось сохранить мероприятие');
     } finally {
       setSubmitting(false);
     }
@@ -87,6 +90,7 @@ export default function EventForm({
         onClick={(e) => e.stopPropagation()}
       >
         <button
+          type="button"
           className="modal-close"
           onClick={onCancel}
           aria-label="Закрыть"
@@ -100,7 +104,7 @@ export default function EventForm({
             : 'Новое мероприятие'}
         </h2>
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} noValidate>
           <label>
             Название *
             <input
@@ -111,6 +115,7 @@ export default function EventForm({
               placeholder="Например, Джазовый вечер"
               required
             />
+            {fieldErrors.title && <span className="field-error">{fieldErrors.title}</span>}
           </label>
 
           <label>
@@ -121,6 +126,9 @@ export default function EventForm({
               onChange={(e) => setEventDate(e.target.value)}
               required
             />
+            {fieldErrors.event_date && (
+              <span className="field-error">{fieldErrors.event_date}</span>
+            )}
           </label>
 
           <label>
@@ -133,6 +141,7 @@ export default function EventForm({
               placeholder="Адрес или название места"
               required
             />
+            {fieldErrors.location && <span className="field-error">{fieldErrors.location}</span>}
           </label>
 
           <label>
@@ -148,6 +157,7 @@ export default function EventForm({
                 </option>
               ))}
             </select>
+            {fieldErrors.category && <span className="field-error">{fieldErrors.category}</span>}
           </label>
 
           <label>
@@ -162,6 +172,9 @@ export default function EventForm({
             <span className="character-count">
               {description.length}/2000
             </span>
+            {fieldErrors.description && (
+              <span className="field-error">{fieldErrors.description}</span>
+            )}
           </label>
 
           {error && (
