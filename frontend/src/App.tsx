@@ -7,7 +7,7 @@ import {
   getEvents,
   updateEvent,
 } from './api/eventsApi';
-import type { Category, Event, EventFilters, EventInput } from './api/types';
+import type { Category, Event, EventFilters, EventInput, ValidationError } from './api/types';
 import DeleteModal from './components/DeleteModal';
 import EventDetails from './components/EventDetails';
 import EventForm from './components/EventForm';
@@ -52,6 +52,7 @@ export default function App() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [canRetry, setCanRetry] = useState(true);
 
   const [filters, setFilters] = useState<EventFilters>(initialFilters);
   const [dateFrom, setDateFrom] = useState(initialFilters.date_from ?? '');
@@ -71,10 +72,20 @@ export default function App() {
   async function refresh(nextFilters = filters) {
     setLoading(true);
     setError('');
+    setCanRetry(true);
     try {
       setEvents(await getEvents(nextFilters));
-    } catch {
-      setError('Не удалось загрузить события. Попробуйте ещё раз.');
+    } catch (err) {
+      const apiError = err as ValidationError;
+      if (apiError?.code === 'VALIDATION_ERROR') {
+        const fieldMessage = apiError.fields?.date_to || apiError.fields?.date_from;
+        setEvents([]);
+        setCanRetry(false);
+        setError(fieldMessage || apiError.message);
+      } else {
+        setCanRetry(true);
+        setError('Не удалось загрузить события. Попробуйте ещё раз.');
+      }
     } finally {
       setLoading(false);
     }
@@ -85,11 +96,9 @@ export default function App() {
       .then(setCategories)
       .catch(() => setError('Не удалось загрузить категории.'));
 
-    getEvents(initialFilters)
-      .then(setEvents)
-      .catch(() => setError('Не удалось загрузить события. Попробуйте ещё раз.'))
-      .finally(() => setLoading(false));
-  }, [initialFilters]);
+    void refresh(initialFilters);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function commitFilters(next: EventFilters) {
     setFilters(next);
@@ -234,6 +243,7 @@ export default function App() {
             <input
               aria-label="Дата с"
               type="date"
+              max={dateTo || undefined}
               value={dateFrom}
               onChange={(event) => setDateFrom(event.target.value)}
             />
@@ -244,6 +254,7 @@ export default function App() {
             <input
               aria-label="Дата по"
               type="date"
+              min={dateFrom || undefined}
               value={dateTo}
               onChange={(event) => setDateTo(event.target.value)}
             />
@@ -295,8 +306,12 @@ export default function App() {
 
         {error && (
           <div className="error-banner" role="alert">
-            {error}
-            <button type="button" onClick={() => void refresh()}>Повторить</button>
+            <span>{error}</span>
+            {canRetry && (
+              <button type="button" onClick={() => void refresh()}>
+                Повторить
+              </button>
+            )}
           </div>
         )}
 
