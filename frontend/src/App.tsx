@@ -3,11 +3,13 @@ import {
   createEvent,
   deleteEvent,
   getCategories,
+  getEventById,
   getEvents,
   updateEvent,
 } from './api/eventsApi';
 import type { Category, Event, EventFilters, EventInput } from './api/types';
 import DeleteModal from './components/DeleteModal';
+import EventDetails from './components/EventDetails';
 import EventForm from './components/EventForm';
 import EventList from './components/EventList';
 
@@ -21,6 +23,9 @@ export default function App() {
   const [dateTo, setDateTo] = useState('');
   const [category, setCategory] = useState('');
   const [editing, setEditing] = useState<Event | null>(null);
+  const [viewing, setViewing] = useState<Event | null>(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsError, setDetailsError] = useState('');
   const [deleting, setDeleting] = useState<Event | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -66,6 +71,25 @@ export default function App() {
     setDeleting(null);
   }
 
+  async function showDetails(id: number) {
+    setViewing(null);
+    setDetailsError('');
+    setDetailsLoading(true);
+    try {
+      setViewing(await getEventById(id));
+    } catch {
+      setDetailsError('Не удалось загрузить мероприятие. Попробуйте позже.');
+    } finally {
+      setDetailsLoading(false);
+    }
+  }
+
+  function closeDetails() {
+    setViewing(null);
+    setDetailsError('');
+    setDetailsLoading(false);
+  }
+
   function applyFilters() {
     const next: EventFilters = { sort: filters.sort ?? 'asc' };
     if (dateFrom) next.date_from = dateFrom;
@@ -88,6 +112,7 @@ export default function App() {
     events: upcoming,
     categories,
     isPast: false,
+    onDetails: (id: number) => { void showDetails(id); },
     onEdit: (event: Event) => { setEditing(event); setShowForm(true); },
     onDelete: setDeleting,
   };
@@ -151,6 +176,7 @@ export default function App() {
       </main>
 
       {showForm && <EventForm categories={categories} initialEvent={editing} onSubmit={saveEvent} onCancel={() => { setShowForm(false); setEditing(null); }} />}
+      {(viewing || detailsLoading || detailsError) && <EventDetails event={viewing} categories={categories} onClose={closeDetails} loading={detailsLoading} error={detailsError} />}
       {deleting && <DeleteModal event={deleting} onConfirm={() => void confirmDelete()} onCancel={() => setDeleting(null)} />}
     </div>
   );

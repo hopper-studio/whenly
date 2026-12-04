@@ -6,6 +6,7 @@ interface EventListProps {
   events: Event[];
   categories: Category[];
   isPast?: boolean;
+  onDetails: (id: number) => void;
   onEdit: (event: Event) => void;
   onDelete: (event: Event) => void;
 }
@@ -14,6 +15,7 @@ export default function EventList({
   events,
   categories,
   isPast = false,
+  onDetails,
   onEdit,
   onDelete,
 }: EventListProps) {
@@ -34,6 +36,7 @@ export default function EventList({
           event={event}
           categories={categories}
           isPast={isPast}
+          onDetails={onDetails}
           onEdit={onEdit}
           onDelete={onDelete}
         />

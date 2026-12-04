@@ -1,11 +1,11 @@
 
-import { useState } from 'react';
 import type { Event, Category } from '../api/types';
 
 interface EventCardProps {
   event: Event;
   categories: Category[];
   isPast?: boolean;
+  onDetails: (id: number) => void;
   onEdit: (event: Event) => void;
   onDelete: (event: Event) => void;
 }
@@ -14,10 +14,10 @@ export default function EventCard({
   event,
   categories,
   isPast = false,
+  onDetails,
   onEdit,
   onDelete,
 }: EventCardProps) {
-  const [descriptionOpen, setDescriptionOpen] = useState(false);
   const category = categories.find(
     (item) => item.id === event.category
   );
@@ -47,16 +47,10 @@ export default function EventCard({
 
       <div className="event-actions">
         <p className="event-date">{formattedDate}</p>
-        <button
-          className="card-action description-toggle"
-          onClick={() => setDescriptionOpen((open) => !open)}
-          aria-expanded={descriptionOpen}
-        >
-          {descriptionOpen ? 'Свернуть описание' : 'Развернуть описание'}
-          <span className={descriptionOpen ? 'chevron open' : 'chevron'} />
+        <button className="card-action details-action" onClick={() => onDetails(event.id)}>
+          Подробнее
         </button>
 
-        {descriptionOpen && <p className="event-description">{event.description || 'Описание отсутствует'}</p>}
         <div className="card-action-row">
           <button className="card-action" onClick={() => onEdit(event)}>
             Редактировать событие
