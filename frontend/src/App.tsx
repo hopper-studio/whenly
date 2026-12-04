@@ -7,7 +7,7 @@ import {
   getEvents,
   updateEvent,
 } from './api/eventsApi';
-import type { Category, Event, EventFilters, EventInput } from './api/types';
+import type { Category, Event, EventFilters, EventInput, ValidationError } from './api/types';
 import DeleteModal from './components/DeleteModal';
 import EventDetails from './components/EventDetails';
 import EventForm from './components/EventForm';
@@ -32,26 +32,43 @@ function readFiltersFromUrl(): EventFilters {
   return next;
 }
 
-function writeFiltersToUrl(next: EventFilters) {
+function readEventIdFromUrl(): number | null {
+  const raw = new URLSearchParams(window.location.search).get('event');
+  if (!raw) return null;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function writeStateToUrl(nextFilters: EventFilters, eventId: number | null) {
   const params = new URLSearchParams();
-  if (next.category) params.set('category', next.category);
-  if (next.date_from) params.set('date_from', next.date_from);
-  if (next.date_to) params.set('date_to', next.date_to);
-  if (next.upcoming) params.set('upcoming', 'true');
-  if (next.sort && next.sort !== 'asc') params.set('sort', next.sort);
+  if (nextFilters.category) params.set('category', nextFilters.category);
+  if (nextFilters.date_from) params.set('date_from', nextFilters.date_from);
+  if (nextFilters.date_to) params.set('date_to', nextFilters.date_to);
+  if (nextFilters.upcoming) params.set('upcoming', 'true');
+  if (nextFilters.sort && nextFilters.sort !== 'asc') params.set('sort', nextFilters.sort);
+  if (eventId !== null) params.set('event', String(eventId));
 
   const query = params.toString();
   const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
   window.history.replaceState(null, '', nextUrl);
 }
 
+function isCompleteDate(value: string): boolean {
+  if (!value) return true;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const year = Number(value.slice(0, 4));
+  return year >= 1000;
+}
+
 export default function App() {
   const [initialFilters] = useState<EventFilters>(() => readFiltersFromUrl());
+  const [initialEventId] = useState<number | null>(() => readEventIdFromUrl());
 
   const [events, setEvents] = useState<Event[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [canRetry, setCanRetry] = useState(true);
 
   const [filters, setFilters] = useState<EventFilters>(initialFilters);
   const [dateFrom, setDateFrom] = useState(initialFilters.date_from ?? '');
@@ -60,6 +77,7 @@ export default function App() {
   const [upcomingOnly, setUpcomingOnly] = useState(Boolean(initialFilters.upcoming));
 
   const [editing, setEditing] = useState<Event | null>(null);
+  const [activeEventId, setActiveEventId] = useState<number | null>(initialEventId);
   const [viewing, setViewing] = useState<Event | null>(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState('');
@@ -71,13 +89,51 @@ export default function App() {
   async function refresh(nextFilters = filters) {
     setLoading(true);
     setError('');
+    setCanRetry(true);
     try {
       setEvents(await getEvents(nextFilters));
-    } catch {
-      setError('Не удалось загрузить события. Попробуйте ещё раз.');
+    } catch (err) {
+      const apiError = err as ValidationError;
+      if (apiError?.code === 'VALIDATION_ERROR') {
+        const fieldMessage = apiError.fields?.date_to || apiError.fields?.date_from;
+        setEvents([]);
+        setCanRetry(false);
+        setError(fieldMessage || apiError.message);
+      } else {
+        setCanRetry(true);
+        setError('Не удалось загрузить события. Попробуйте ещё раз.');
+      }
     } finally {
       setLoading(false);
     }
+  }
+
+  async function showDetails(id: number) {
+    setActiveEventId(id);
+    writeStateToUrl(filters, id);
+    setViewing(null);
+    setDetailsError('');
+    setDetailsLoading(true);
+    try {
+      setViewing(await getEventById(id));
+    } catch (err) {
+      const apiError = err as ValidationError;
+      if (apiError?.code === 'NOT_FOUND') {
+        setDetailsError('Мероприятие не найдено или было удалено.');
+      } else {
+        setDetailsError('Не удалось загрузить мероприятие. Попробуйте позже.');
+      }
+    } finally {
+      setDetailsLoading(false);
+    }
+  }
+
+  function closeDetails() {
+    setActiveEventId(null);
+    writeStateToUrl(filters, null);
+    setViewing(null);
+    setDetailsError('');
+    setDetailsLoading(false);
   }
 
   useEffect(() => {
@@ -85,33 +141,46 @@ export default function App() {
       .then(setCategories)
       .catch(() => setError('Не удалось загрузить категории.'));
 
-    getEvents(initialFilters)
-      .then(setEvents)
-      .catch(() => setError('Не удалось загрузить события. Попробуйте ещё раз.'))
-      .finally(() => setLoading(false));
-  }, [initialFilters]);
+    void refresh(initialFilters);
+
+    if (initialEventId !== null) {
+      void showDetails(initialEventId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function commitFilters(next: EventFilters) {
     setFilters(next);
-    writeFiltersToUrl(next);
+    writeStateToUrl(next, activeEventId);
     void refresh(next);
   }
 
-  function applyFilters() {
-    const next: EventFilters = { sort: filters.sort ?? 'asc' };
-    if (dateFrom) next.date_from = dateFrom;
-    if (dateTo) next.date_to = dateTo;
-    if (category) next.category = category;
-    if (upcomingOnly) next.upcoming = true;
+  function handleDateFromChange(nextValue: string) {
+    setDateFrom(nextValue);
+    if (!isCompleteDate(nextValue)) return;
+
+    const next: EventFilters = { ...filters };
+    if (nextValue) next.date_from = nextValue;
+    else delete next.date_from;
     commitFilters(next);
   }
 
-  function resetFilters() {
-    setDateFrom('');
-    setDateTo('');
-    setCategory('');
-    setUpcomingOnly(false);
-    commitFilters({ sort: 'asc' });
+  function handleDateToChange(nextValue: string) {
+    setDateTo(nextValue);
+    if (!isCompleteDate(nextValue)) return;
+
+    const next: EventFilters = { ...filters };
+    if (nextValue) next.date_to = nextValue;
+    else delete next.date_to;
+    commitFilters(next);
+  }
+
+  function handleCategoryChange(nextCategory: string) {
+    setCategory(nextCategory);
+    const next: EventFilters = { ...filters };
+    if (nextCategory) next.category = nextCategory;
+    else delete next.category;
+    commitFilters(next);
   }
 
   function handleSortChange(nextSort: 'asc' | 'desc') {
@@ -126,6 +195,14 @@ export default function App() {
     commitFilters(next);
   }
 
+  function resetFilters() {
+    setDateFrom('');
+    setDateTo('');
+    setCategory('');
+    setUpcomingOnly(false);
+    commitFilters({ sort: 'asc' });
+  }
+
   async function saveEvent(data: EventInput) {
     if (editing) await updateEvent(editing.id, data);
     else await createEvent(data);
@@ -136,28 +213,13 @@ export default function App() {
 
   async function confirmDelete() {
     if (!deleting) return;
-    await deleteEvent(deleting.id);
-    setEvents((current) => current.filter((event) => event.id !== deleting.id));
-    setDeleting(null);
-  }
-
-  async function showDetails(id: number) {
-    setViewing(null);
-    setDetailsError('');
-    setDetailsLoading(true);
-    try {
-      setViewing(await getEventById(id));
-    } catch {
-      setDetailsError('Не удалось загрузить мероприятие. Попробуйте позже.');
-    } finally {
-      setDetailsLoading(false);
+    const deletedId = deleting.id;
+    await deleteEvent(deletedId);
+    setEvents((current) => current.filter((event) => event.id !== deletedId));
+    if (activeEventId === deletedId) {
+      closeDetails();
     }
-  }
-
-  function closeDetails() {
-    setViewing(null);
-    setDetailsError('');
-    setDetailsLoading(false);
+    setDeleting(null);
   }
 
   return (
@@ -165,6 +227,7 @@ export default function App() {
       <header className="topbar">
         <button
           className="menu-button"
+          type="button"
           aria-label={sidebarOpen ? 'Свернуть меню' : 'Развернуть меню'}
           aria-expanded={sidebarOpen}
           aria-controls="admin-sidebar"
@@ -222,20 +285,15 @@ export default function App() {
           </button>
         </div>
 
-        <form
-          className="filter-bar"
-          onSubmit={(event) => {
-            event.preventDefault();
-            applyFilters();
-          }}
-        >
+        <div className="filter-bar" role="search">
           <label>
             <span>Дата с</span>
             <input
               aria-label="Дата с"
               type="date"
+              max={dateTo || undefined}
               value={dateFrom}
-              onChange={(event) => setDateFrom(event.target.value)}
+              onChange={(event) => handleDateFromChange(event.target.value)}
             />
           </label>
 
@@ -244,8 +302,9 @@ export default function App() {
             <input
               aria-label="Дата по"
               type="date"
+              min={dateFrom || undefined}
               value={dateTo}
-              onChange={(event) => setDateTo(event.target.value)}
+              onChange={(event) => handleDateToChange(event.target.value)}
             />
           </label>
 
@@ -254,7 +313,7 @@ export default function App() {
             <select
               className={category ? `category-select category-${category}` : 'category-select'}
               value={category}
-              onChange={(event) => setCategory(event.target.value)}
+              onChange={(event) => handleCategoryChange(event.target.value)}
             >
               <option value="">Все категории</option>
               {categories.map((item) => (
@@ -289,14 +348,19 @@ export default function App() {
             <span>Только предстоящие</span>
           </label>
 
-          <button type="submit" className="filter-submit">Найти</button>
-          <button type="button" className="filter-reset" onClick={resetFilters}>Сбросить</button>
-        </form>
+          <button type="button" className="filter-reset" onClick={resetFilters}>
+            Сбросить
+          </button>
+        </div>
 
         {error && (
           <div className="error-banner" role="alert">
-            {error}
-            <button type="button" onClick={() => void refresh()}>Повторить</button>
+            <span>{error}</span>
+            {canRetry && (
+              <button type="button" onClick={() => void refresh()}>
+                Повторить
+              </button>
+            )}
           </div>
         )}
 

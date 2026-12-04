@@ -1,5 +1,5 @@
-
-import type { Event, Category } from '../api/types';
+import { useEffect, useState } from 'react';
+import type { Category, Event } from '../api/types';
 
 interface EventDetailsProps {
   event: Event | null;
@@ -9,6 +9,21 @@ interface EventDetailsProps {
   error?: string;
 }
 
+function copyText(text: string): Promise<void> {
+  if (navigator.clipboard?.writeText) {
+    return navigator.clipboard.writeText(text);
+  }
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+  document.execCommand('copy');
+  document.body.removeChild(textarea);
+  return Promise.resolve();
+}
+
 export default function EventDetails({
   event,
   categories,
@@ -16,17 +31,30 @@ export default function EventDetails({
   loading = false,
   error = '',
 }: EventDetailsProps) {
-  const category = categories.find(
-    (item) => item.id === event?.category
-  );
+  const [copied, setCopied] = useState(false);
 
-  const formattedDate = event ? new Date(
-    `${event.event_date}T00:00:00`
-  ).toLocaleDateString('ru-RU', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }) : '';
+  useEffect(() => {
+    setCopied(false);
+  }, [event?.id]);
+
+  const category = categories.find((item) => item.id === event?.category);
+
+  const formattedDate = event
+    ? new Date(`${event.event_date}T00:00:00`).toLocaleDateString('ru-RU', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })
+    : '';
+
+  async function handleShare() {
+    if (!event) return;
+    const shareUrl = new URL(window.location.href);
+    shareUrl.searchParams.set('event', String(event.id));
+    await copyText(shareUrl.toString());
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  }
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -37,21 +65,26 @@ export default function EventDetails({
         aria-labelledby="details-title"
         onClick={(e) => e.stopPropagation()}
       >
-        <button
-          className="modal-close"
-          onClick={onClose}
-          aria-label="Закрыть"
-        >
+        <button type="button" className="modal-close" onClick={onClose} aria-label="Закрыть">
           ×
         </button>
 
-        {event && <span className="category-badge">
-          {category?.name ?? event.category}
-        </span>}
+        {event && (
+          <span className="category-badge">
+            {category?.name ?? event.category}
+          </span>
+        )}
 
-        <h2 id="details-title">{loading ? 'Загрузка мероприятия…' : event?.title ?? 'Мероприятие недоступно'}</h2>
+        <h2 id="details-title">
+          {loading ? 'Загрузка мероприятия…' : (event?.title ?? 'Мероприятие недоступно')}
+        </h2>
 
-        {error && <p className="form-error" role="alert">{error}</p>}
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+
         {event && (
           <>
             <div className="details-info">
@@ -75,17 +108,23 @@ export default function EventDetails({
               <h3>Описание мероприятия</h3>
               <p>{event.description || 'Описание отсутствует'}</p>
             </div>
-
-            <button className="btn btn-primary" onClick={onClose}>
-              Закрыть
-            </button>
           </>
         )}
-        {!event && !loading && (
-          <button className="btn btn-primary" onClick={onClose}>
+
+        <div className="details-actions">
+          {event && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => void handleShare()}
+            >
+              {copied ? 'Ссылка скопирована ✓' : 'Скопировать ссылку'}
+            </button>
+          )}
+          <button type="button" className="btn btn-primary" onClick={onClose}>
             Закрыть
           </button>
-        )}
+        </div>
       </section>
     </div>
   );

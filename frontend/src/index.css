@@ -1168,3 +1168,22 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .modal-overlay::-webkit-scroll
     display: grid;
   }
 }
+
+.details-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.details-modal .btn-secondary {
+  background: #f3eee6;
+  color: #213843;
+  border: 1px solid #d9d3c9;
+}
+
+.theme-dark .details-modal .btn-secondary {
+  background: #414447;
+  color: #F6F3ED;
+  border-color: #62666A;
+}
