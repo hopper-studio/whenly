@@ -1116,3 +1116,55 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .modal-overlay::-webkit-scroll
 .theme-dark .category-option.category-cinema, .theme-dark .category-select.category-cinema { color:#476B84; }
 .theme-dark .category-option.category-excursions, .theme-dark .category-select.category-excursions { color:#345F55; }
 
+/* Stage 3 additions: upcoming toggle, field validation errors, responsive controls */
+.filter-bar {
+  flex-wrap: wrap;
+}
+
+.filter-bar .upcoming-filter {
+  min-width: auto;
+  height: 40px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #fffcf8;
+  border: 1px solid #d9d3c9;
+  border-radius: 7px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.filter-bar .upcoming-filter input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: #305f61;
+  cursor: pointer;
+}
+
+.theme-dark .filter-bar .upcoming-filter {
+  background: #414447;
+  border-color: #62666A;
+  color: #F6F3ED;
+}
+
+.theme-dark .filter-bar .upcoming-filter input[type='checkbox'] {
+  accent-color: #9BC9BE;
+}
+
+.field-error {
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.admin-app:has(.sidebar.is-collapsed) .add-event-button {
+  display: inline-flex;
+  align-items: center;
+}
+
+@media (max-width: 1350px) {
+  .filter-bar .sort-filter {
+    display: grid;
+  }
+}

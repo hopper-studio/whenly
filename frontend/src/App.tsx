@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   createEvent,
   deleteEvent,
@@ -13,15 +13,52 @@ import EventDetails from './components/EventDetails';
 import EventForm from './components/EventForm';
 import EventList from './components/EventList';
 
+function readFiltersFromUrl(): EventFilters {
+  const params = new URLSearchParams(window.location.search);
+  const next: EventFilters = {
+    sort: params.get('sort') === 'desc' ? 'desc' : 'asc',
+  };
+
+  const category = params.get('category');
+  const dateFrom = params.get('date_from');
+  const dateTo = params.get('date_to');
+  const upcoming = params.get('upcoming');
+
+  if (category) next.category = category;
+  if (dateFrom) next.date_from = dateFrom;
+  if (dateTo) next.date_to = dateTo;
+  if (upcoming === 'true' || upcoming === '1') next.upcoming = true;
+
+  return next;
+}
+
+function writeFiltersToUrl(next: EventFilters) {
+  const params = new URLSearchParams();
+  if (next.category) params.set('category', next.category);
+  if (next.date_from) params.set('date_from', next.date_from);
+  if (next.date_to) params.set('date_to', next.date_to);
+  if (next.upcoming) params.set('upcoming', 'true');
+  if (next.sort && next.sort !== 'asc') params.set('sort', next.sort);
+
+  const query = params.toString();
+  const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+  window.history.replaceState(null, '', nextUrl);
+}
+
 export default function App() {
+  const [initialFilters] = useState<EventFilters>(() => readFiltersFromUrl());
+
   const [events, setEvents] = useState<Event[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [filters, setFilters] = useState<EventFilters>({ sort: 'asc' });
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const [category, setCategory] = useState('');
+
+  const [filters, setFilters] = useState<EventFilters>(initialFilters);
+  const [dateFrom, setDateFrom] = useState(initialFilters.date_from ?? '');
+  const [dateTo, setDateTo] = useState(initialFilters.date_to ?? '');
+  const [category, setCategory] = useState(initialFilters.category ?? '');
+  const [upcomingOnly, setUpcomingOnly] = useState(Boolean(initialFilters.upcoming));
+
   const [editing, setEditing] = useState<Event | null>(null);
   const [viewing, setViewing] = useState<Event | null>(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
@@ -44,17 +81,50 @@ export default function App() {
   }
 
   useEffect(() => {
-    getCategories().then(setCategories).catch(() => setError('Не удалось загрузить категории.'));
-    getEvents({ sort: 'asc' }).then(setEvents).catch(() => setError('Не удалось загрузить события. Попробуйте ещё раз.')).finally(() => setLoading(false));
-  }, []);
+    getCategories()
+      .then(setCategories)
+      .catch(() => setError('Не удалось загрузить категории.'));
 
-  const { upcoming, past } = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10);
-    return {
-      upcoming: events.filter((event) => event.event_date >= today),
-      past: events.filter((event) => event.event_date < today),
-    };
-  }, [events]);
+    getEvents(initialFilters)
+      .then(setEvents)
+      .catch(() => setError('Не удалось загрузить события. Попробуйте ещё раз.'))
+      .finally(() => setLoading(false));
+  }, [initialFilters]);
+
+  function commitFilters(next: EventFilters) {
+    setFilters(next);
+    writeFiltersToUrl(next);
+    void refresh(next);
+  }
+
+  function applyFilters() {
+    const next: EventFilters = { sort: filters.sort ?? 'asc' };
+    if (dateFrom) next.date_from = dateFrom;
+    if (dateTo) next.date_to = dateTo;
+    if (category) next.category = category;
+    if (upcomingOnly) next.upcoming = true;
+    commitFilters(next);
+  }
+
+  function resetFilters() {
+    setDateFrom('');
+    setDateTo('');
+    setCategory('');
+    setUpcomingOnly(false);
+    commitFilters({ sort: 'asc' });
+  }
+
+  function handleSortChange(nextSort: 'asc' | 'desc') {
+    commitFilters({ ...filters, sort: nextSort });
+  }
+
+  function handleUpcomingToggle(checked: boolean) {
+    setUpcomingOnly(checked);
+    const next: EventFilters = { ...filters };
+    if (checked) next.upcoming = true;
+    else delete next.upcoming;
+    commitFilters(next);
+  }
 
   async function saveEvent(data: EventInput) {
     if (editing) await updateEvent(editing.id, data);
@@ -90,34 +160,6 @@ export default function App() {
     setDetailsLoading(false);
   }
 
-  function applyFilters() {
-    const next: EventFilters = { sort: filters.sort ?? 'asc' };
-    if (dateFrom) next.date_from = dateFrom;
-    if (dateTo) next.date_to = dateTo;
-    if (category) next.category = category;
-    setFilters(next);
-    void refresh(next);
-  }
-
-  function resetFilters() {
-    setDateFrom('');
-    setDateTo('');
-    setCategory('');
-    const next: EventFilters = { sort: 'asc' };
-    setFilters(next);
-    void refresh(next);
-  }
-
-  const listProps = {
-    events: upcoming,
-    categories,
-    isPast: false,
-    onDetails: (id: number) => { void showDetails(id); },
-    onEdit: (event: Event) => { setEditing(event); setShowForm(true); },
-    onDelete: setDeleting,
-  };
-  const pastProps = { ...listProps, events: past, isPast: true };
-
   return (
     <div className={`admin-app${darkMode ? ' theme-dark' : ''}`}>
       <header className="topbar">
@@ -127,7 +169,11 @@ export default function App() {
           aria-expanded={sidebarOpen}
           aria-controls="admin-sidebar"
           onClick={() => setSidebarOpen((open) => !open)}
-        ><span /><span /><span /></button>
+        >
+          <span />
+          <span />
+          <span />
+        </button>
         <a className="brand" href="#home">АФИША</a>
         <div className="topbar-spacer" />
         <button
@@ -136,48 +182,185 @@ export default function App() {
           onClick={() => setDarkMode((enabled) => !enabled)}
           aria-label={darkMode ? 'Включить светлую тему' : 'Включить тёмную тему'}
           title={darkMode ? 'Светлая тема' : 'Тёмная тема'}
-        >{darkMode ? '☀' : '☾'}</button>
+        >
+          {darkMode ? '☀' : '☾'}
+        </button>
       </header>
 
       <aside id="admin-sidebar" className={`sidebar${sidebarOpen ? ' is-open' : ' is-collapsed'}`}>
-        <button className="nav-item active">Главная</button>
+        <button className="nav-item active" type="button">Главная</button>
         <div className="sidebar-actions">
-          <button className="sidebar-add" onClick={() => { setEditing(null); setShowForm(true); }}>＋ Добавить событие</button>
+          <button
+            className="sidebar-add"
+            type="button"
+            onClick={() => {
+              setEditing(null);
+              setShowForm(true);
+            }}
+          >
+            ＋ Добавить событие
+          </button>
         </div>
         <a className="about-link" href="#about">О проекте</a>
       </aside>
 
       <main className="admin-main" id="home">
         <div className="page-heading">
-          <div><p className="eyebrow">УПРАВЛЕНИЕ СОБЫТИЯМИ</p><h1>Афиша событий</h1></div>
-          <button className="add-event-button" onClick={() => { setEditing(null); setShowForm(true); }}>＋ Новое событие</button>
+          <div>
+            <p className="eyebrow">УПРАВЛЕНИЕ СОБЫТИЯМИ</p>
+            <h1>Афиша событий</h1>
+          </div>
+          <button
+            className="add-event-button"
+            type="button"
+            onClick={() => {
+              setEditing(null);
+              setShowForm(true);
+            }}
+          >
+            ＋ Новое событие
+          </button>
         </div>
 
-        <form className="filter-bar" onSubmit={(event) => { event.preventDefault(); applyFilters(); }}>
-          <label><span>Дата с</span><input aria-label="Дата с" type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} /></label>
-          <label><span>Дата по</span><input aria-label="Дата по" type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} /></label>
-          <label className="category-filter"><span>Тип события</span><select className={category ? `category-select category-${category}` : 'category-select'} value={category} onChange={(event) => setCategory(event.target.value)}><option value="">Все категории</option>{categories.map((item) => <option className={`category-option category-${item.id}`} key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          <label className="sort-filter"><span>Сортировка</span><select value={filters.sort ?? 'asc'} onChange={(event) => setFilters({ ...filters, sort: event.target.value as 'asc' | 'desc' })}><option value="asc">Сначала ближайшие</option><option value="desc">Сначала дальние</option></select></label>
+        <form
+          className="filter-bar"
+          onSubmit={(event) => {
+            event.preventDefault();
+            applyFilters();
+          }}
+        >
+          <label>
+            <span>Дата с</span>
+            <input
+              aria-label="Дата с"
+              type="date"
+              value={dateFrom}
+              onChange={(event) => setDateFrom(event.target.value)}
+            />
+          </label>
+
+          <label>
+            <span>Дата по</span>
+            <input
+              aria-label="Дата по"
+              type="date"
+              value={dateTo}
+              onChange={(event) => setDateTo(event.target.value)}
+            />
+          </label>
+
+          <label className="category-filter">
+            <span>Тип события</span>
+            <select
+              className={category ? `category-select category-${category}` : 'category-select'}
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+            >
+              <option value="">Все категории</option>
+              {categories.map((item) => (
+                <option
+                  className={`category-option category-${item.id}`}
+                  key={item.id}
+                  value={item.id}
+                >
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="sort-filter">
+            <span>Сортировка</span>
+            <select
+              value={filters.sort ?? 'asc'}
+              onChange={(event) => handleSortChange(event.target.value as 'asc' | 'desc')}
+            >
+              <option value="asc">Сначала ближайшие</option>
+              <option value="desc">Сначала дальние</option>
+            </select>
+          </label>
+
+          <label className="upcoming-filter">
+            <input
+              type="checkbox"
+              checked={upcomingOnly}
+              onChange={(event) => handleUpcomingToggle(event.target.checked)}
+            />
+            <span>Только предстоящие</span>
+          </label>
+
           <button type="submit" className="filter-submit">Найти</button>
           <button type="button" className="filter-reset" onClick={resetFilters}>Сбросить</button>
         </form>
 
-        {error && <div className="error-banner" role="alert">{error}<button onClick={() => void refresh()}>Повторить</button></div>}
-        {loading ? <div className="loading-state">Загружаем события…</div> : <>
+        {error && (
+          <div className="error-banner" role="alert">
+            {error}
+            <button type="button" onClick={() => void refresh()}>Повторить</button>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="loading-state">Загружаем события…</div>
+        ) : (
           <section className="events-section">
-            <div className="section-heading"><div><h2>Предстоящие</h2><p>События, которые скоро состоятся</p></div><span className="events-count">{upcoming.length} событий</span></div>
-            <EventList {...listProps} />
+            <div className="section-heading">
+              <div>
+                <h2>{upcomingOnly ? 'Предстоящие мероприятия' : 'Все мероприятия'}</h2>
+                <p>
+                  {upcomingOnly
+                    ? 'События с датой проведения не раньше сегодняшнего дня'
+                    : 'Полная городская афиша с учётом выбранных фильтров'}
+                </p>
+              </div>
+              <span className="events-count">Найдено: {events.length}</span>
+            </div>
+
+            <EventList
+              events={events}
+              categories={categories}
+              onDetails={(id) => {
+                void showDetails(id);
+              }}
+              onEdit={(event) => {
+                setEditing(event);
+                setShowForm(true);
+              }}
+              onDelete={setDeleting}
+            />
           </section>
-          {past.length > 0 && <section className="events-section past-section">
-            <div className="section-heading"><div><h2>Прошедшие</h2><p>Архив городских событий</p></div><span className="events-count">{past.length} событий</span></div>
-            <EventList {...pastProps} />
-          </section>}
-        </>}
+        )}
       </main>
 
-      {showForm && <EventForm categories={categories} initialEvent={editing} onSubmit={saveEvent} onCancel={() => { setShowForm(false); setEditing(null); }} />}
-      {(viewing || detailsLoading || detailsError) && <EventDetails event={viewing} categories={categories} onClose={closeDetails} loading={detailsLoading} error={detailsError} />}
-      {deleting && <DeleteModal event={deleting} onConfirm={() => void confirmDelete()} onCancel={() => setDeleting(null)} />}
+      {showForm && (
+        <EventForm
+          categories={categories}
+          initialEvent={editing}
+          onSubmit={saveEvent}
+          onCancel={() => {
+            setShowForm(false);
+            setEditing(null);
+          }}
+        />
+      )}
+
+      {(viewing || detailsLoading || detailsError) && (
+        <EventDetails
+          event={viewing}
+          categories={categories}
+          onClose={closeDetails}
+          loading={detailsLoading}
+          error={detailsError}
+        />
+      )}
+
+      {deleting && (
+        <DeleteModal
+          event={deleting}
+          onConfirm={() => void confirmDelete()}
+          onCancel={() => setDeleting(null)}
+        />
+      )}
     </div>
   );
 }
