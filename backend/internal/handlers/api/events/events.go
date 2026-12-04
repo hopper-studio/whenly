@@ -18,21 +18,36 @@ func GetAllEvents(w http.ResponseWriter, r *http.Request, repo *repository.Event
 	dateFrom := query.Get("date_from")
 	dateTo := query.Get("date_to")
 
+	var parsedFrom, parsedTo time.Time
+	var hasFrom, hasTo bool
+
 	fields := make(map[string]string)
 	if dateFrom != "" {
-		if date, err := time.Parse(time.DateOnly, dateFrom); err != nil || date.Year() < 1 {
+		date, err := time.Parse(time.DateOnly, dateFrom)
+		if err != nil || date.Year() < 1 {
 			fields["date_from"] = "Укажите корректную дату в формате ГГГГ-ММ-ДД"
+		} else {
+			parsedFrom = date
+			hasFrom = true
 		}
 	}
 	if dateTo != "" {
-		if date, err := time.Parse(time.DateOnly, dateTo); err != nil || date.Year() < 1 {
+		date, err := time.Parse(time.DateOnly, dateTo)
+		if err != nil || date.Year() < 1 {
 			fields["date_to"] = "Укажите корректную дату в формате ГГГГ-ММ-ДД"
+		} else {
+			parsedTo = date
+			hasTo = true
 		}
+	}
+	if hasFrom && hasTo && parsedFrom.After(parsedTo) {
+		fields["date_to"] = "Дата окончания не может быть раньше даты начала"
 	}
 	if len(fields) > 0 {
 		writeValidationError(w, fields)
 		return
 	}
+
 
 	sortParam := query.Get("sort")
 	orderParam := query.Get("order")
