@@ -11,7 +11,18 @@ import (
 
 func GetAllEvents(w http.ResponseWriter, r *http.Request, repo *repository.EventRepository) {
 	const errorMessage = "Не удалось получить список событий"
-	events, err := repo.List(r.Context())
+
+	query := r.URL.Query()
+	filter := repository.EventFilter{
+		Category: query.Get("category"),
+		DateFrom: query.Get("from"),
+		DateTo:   query.Get("to"),
+		Upcoming: query.Get("upcoming") == "true" || query.Get("upcoming") == "1",
+		Sort:     query.Get("sort"),
+		Order:    query.Get("order"),
+	}
+
+	events, err := repo.List(r.Context(), filter)
 	if err != nil {
 		writeInternalError(w, errorMessage, err)
 		return
