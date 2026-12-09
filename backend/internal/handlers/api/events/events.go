@@ -3,6 +3,7 @@ package events
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -13,6 +14,10 @@ import (
 
 func GetAllEvents(w http.ResponseWriter, r *http.Request, repo *repository.EventRepository) {
 	const errorMessage = "Не удалось получить список событий"
+	const defaultPage = 1
+	const defaultPageSize = 10
+	const maxPageSize = 50
+
 	query := r.URL.Query()
 
 	dateFrom := query.Get("date_from")
@@ -43,11 +48,35 @@ func GetAllEvents(w http.ResponseWriter, r *http.Request, repo *repository.Event
 	if hasFrom && hasTo && parsedFrom.After(parsedTo) {
 		fields["date_to"] = "Дата окончания не может быть раньше даты начала"
 	}
+
+	page := query.Get("page")
+	pageSize := query.Get("page_size")
+
+	pageParam := int64(defaultPage)
+	pageSizeParam := int64(defaultPageSize)
+
+	if page != "" {
+		value, err := strconv.ParseInt(page, 10, 32)
+		if err != nil || value < 1 {
+			fields["page"] = "Номер страницы положительный"
+		} else {
+			pageParam = value
+		}
+	}
+
+	if pageSize != "" {
+		value, err := strconv.ParseInt(pageSize, 10, 32)
+		if err != nil || value < 1 || value > maxPageSize {
+			fields["page_size"] = "Количество событий на странице положительное число от 1 до 50"
+		} else {
+			pageSizeParam = value
+		}
+	}
+
 	if len(fields) > 0 {
 		writeValidationError(w, fields)
 		return
 	}
-
 
 	sortParam := query.Get("sort")
 	orderParam := query.Get("order")
@@ -56,6 +85,7 @@ func GetAllEvents(w http.ResponseWriter, r *http.Request, repo *repository.Event
 		sortParam = "event_date"
 	}
 
+	offsetParam := (pageParam - 1) * pageSizeParam
 	filter := repository.EventFilter{
 		Category: query.Get("category"),
 		DateFrom: dateFrom,
@@ -63,6 +93,8 @@ func GetAllEvents(w http.ResponseWriter, r *http.Request, repo *repository.Event
 		Upcoming: query.Get("upcoming") == "true" || query.Get("upcoming") == "1",
 		Sort:     sortParam,
 		Order:    orderParam,
+		Limit:    pageSizeParam,
+		Offset:   offsetParam,
 	}
 
 	events, err := repo.List(r.Context(), filter)
@@ -82,7 +114,6 @@ func GetAllEvents(w http.ResponseWriter, r *http.Request, repo *repository.Event
 	}
 	writeJSON(w, http.StatusOK, response)
 }
-
 
 func GetEventById(w http.ResponseWriter, r *http.Request, repo *repository.EventRepository) {
 	id, ok := readEventID(w, r)

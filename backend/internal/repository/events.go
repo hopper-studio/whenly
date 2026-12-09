@@ -19,6 +19,8 @@ type EventFilter struct {
 	Upcoming bool
 	Sort     string
 	Order    string
+	Limit    int64
+	Offset   int64
 }
 
 type EventRepository struct {
@@ -146,6 +148,11 @@ func (repo *EventRepository) List(ctx context.Context, filter EventFilter) ([]mo
 	}
 
 	query += fmt.Sprintf(" ORDER BY %s %s, id %s", column, direction, direction)
+
+	if filter.Limit > 0 {
+		query += fmt.Sprintf(" Limit $%d OFFSET $%d", len(args)+1, len(args)+2)
+		args = append(args, filter.Limit, filter.Offset)
+	}
 
 	rows, err := repo.pool.Query(ctx, query, args...)
 	if err != nil {
