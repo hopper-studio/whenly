@@ -12,6 +12,18 @@ import (
 	"whenly/internal/repository"
 )
 
+func parseCategories(rawCategories []string) []string {
+	result := make([]string, 0)
+	for _, raw := range rawCategories {
+		for _, part := range strings.Split(raw, ",") {
+			if trimmed := strings.TrimSpace(part); trimmed != "" {
+				result = append(result, trimmed)
+			}
+		}
+	}
+	return result
+}
+
 func GetAllEvents(w http.ResponseWriter, r *http.Request, repo *repository.EventRepository) {
 	const errorMessage = "Не удалось получить список событий"
 	const defaultPage = 1
@@ -87,31 +99,38 @@ func GetAllEvents(w http.ResponseWriter, r *http.Request, repo *repository.Event
 
 	offsetParam := (pageParam - 1) * pageSizeParam
 	filter := repository.EventFilter{
-		Category: query.Get("category"),
-		DateFrom: dateFrom,
-		DateTo:   dateTo,
-		Upcoming: query.Get("upcoming") == "true" || query.Get("upcoming") == "1",
-		Sort:     sortParam,
-		Order:    orderParam,
-		Limit:    pageSizeParam,
-		Offset:   offsetParam,
+		Categories: parseCategories(query["category"]),
+		DateFrom:   dateFrom,
+		DateTo:     dateTo,
+		Upcoming:   query.Get("upcoming") == "true" || query.Get("upcoming") == "1",
+		Search:     strings.TrimSpace(query.Get("search")),
+		Sort:       sortParam,
+		Order:      orderParam,
+		Limit:      pageSizeParam,
+		Offset:     offsetParam,
 	}
 
-	events, err := repo.List(r.Context(), filter)
+	events, count, err := repo.List(r.Context(), filter)
 	if err != nil {
 		writeInternalError(w, errorMessage, err)
 		return
 	}
 
-	response := make([]map[string]any, 0, len(events))
+	items := make([]map[string]any, 0, len(events))
 	for _, event := range events {
 		item, err := makeEventResponse(event)
 		if err != nil {
 			writeInternalError(w, errorMessage, err)
 			return
 		}
-		response = append(response, item)
+		items = append(items, item)
 	}
+
+	response := map[string]any{
+		"items": items,
+		"total": count,
+	}
+
 	writeJSON(w, http.StatusOK, response)
 }
 
