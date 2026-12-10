@@ -13,14 +13,15 @@ import (
 )
 
 type EventFilter struct {
-	Category string
-	DateFrom string
-	DateTo   string
-	Upcoming bool
-	Sort     string
-	Order    string
-	Limit    int64
-	Offset   int64
+	Categories []string
+	DateFrom   string
+	DateTo     string
+	Upcoming   bool
+	Search     string
+	Sort       string
+	Order      string
+	Limit      int64
+	Offset     int64
 }
 
 type EventRepository struct {
@@ -95,8 +96,7 @@ const selectEvents = `
 	SELECT id::text, title, event_date, location, description, category, created_at
 	FROM events`
 
-func (repo *EventRepository) List(ctx context.Context, filter EventFilter) ([]models.Event, error) {
-	query := selectEvents
+func (repo *EventRepository) buildFilterQuery(filter EventFilter) (string, []any) {
 	conditions := make([]string, 0)
 	args := make([]any, 0)
 
@@ -109,8 +109,8 @@ func (repo *EventRepository) List(ctx context.Context, filter EventFilter) ([]mo
 		args = append(args, val)
 	}
 
-	if filter.Category != "" {
-		addCondition("category = $%d", filter.Category)
+	if len(filter.Categories) > 0 {
+		addCondition("category = ANY($%d)", filter.Categories)
 	}
 
 	if filter.DateFrom != "" {
@@ -125,9 +125,32 @@ func (repo *EventRepository) List(ctx context.Context, filter EventFilter) ([]mo
 		addCondition("event_date >= CURRENT_DATE", nil)
 	}
 
-	if len(conditions) > 0 {
-		query += " WHERE " + strings.Join(conditions, " AND ")
+	if filter.Search != "" {
+		withoutSigns := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(filter.Search)
+		addCondition(`title ILIKE '%%' || $%d || '%%' ESCAPE '\'`, withoutSigns)
 	}
+
+	whereQuery := ""
+	if len(conditions) > 0 {
+		whereQuery += " WHERE " + strings.Join(conditions, " AND ")
+	}
+
+	return whereQuery, args
+}
+func (repo *EventRepository) List(ctx context.Context, filter EventFilter) ([]models.Event, int, error) {
+	whereQuery, args := repo.buildFilterQuery(filter)
+
+	countQuery := "SELECT COUNT(*) FROM events" + whereQuery
+	totalCount := 0
+	if err := repo.pool.QueryRow(ctx, countQuery, args...).Scan(&totalCount); err != nil {
+		return nil, 0, err
+	}
+
+	if totalCount == 0 {
+		return make([]models.Event, 0), 0, nil
+	}
+
+	query := selectEvents + whereQuery
 
 	sortColumns := map[string]string{
 		"event_date": "event_date",
@@ -156,7 +179,7 @@ func (repo *EventRepository) List(ctx context.Context, filter EventFilter) ([]mo
 
 	rows, err := repo.pool.Query(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer rows.Close()
 
@@ -164,17 +187,17 @@ func (repo *EventRepository) List(ctx context.Context, filter EventFilter) ([]mo
 	for rows.Next() {
 		event, err := scanEvent(rows)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 
 		events = append(events, event)
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
-	return events, nil
+	return events, totalCount, nil
 }
 
 func (repo *EventRepository) GetByID(ctx context.Context, id int32) (models.Event, error) {
