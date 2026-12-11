@@ -22,7 +22,8 @@ export interface ValidationError {
 export type EventInput = Omit<Event, 'id' | 'created_at'>;
 
 export interface EventFilters {
-  category?: string;
+  category?: string[];
+  search?: string;
   date_from?: string;
   date_to?: string;
   upcoming?: boolean;

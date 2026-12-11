@@ -174,10 +174,15 @@ export async function getEvents(
   if (USE_MOCKS) {
     let result = [...mockEvents];
 
-    if (filters.category) {
+    if (filters.category?.length) {
       result = result.filter(
-        event => event.category === filters.category,
+        event => filters.category!.includes(event.category),
       );
+    }
+
+    if (filters.search) {
+      const query = filters.search.toLocaleLowerCase();
+      result = result.filter(event => event.title.toLocaleLowerCase().includes(query));
     }
 
     if (filters.date_from) {
@@ -212,7 +217,10 @@ export async function getEvents(
   const params = new URLSearchParams();
 
   Object.entries(filters).forEach(([key, value]) => {
-    if (value !== undefined && value !== '') {
+    if (value === undefined || value === '') return;
+    if (key === 'category' && Array.isArray(value)) {
+      value.forEach((category) => params.append('category', category));
+    } else {
       params.append(key, String(value));
     }
   });
