@@ -4,6 +4,7 @@ import type {
   EventInput,
   EventFilters,
   ValidationError,
+  EventsResponse
 } from './types';
 
 const API_URL = '/api';
@@ -170,7 +171,7 @@ export async function getCategories(): Promise<Category[]> {
 
 export async function getEvents(
   filters: EventFilters = {},
-): Promise<Event[]> {
+): Promise<EventsResponse> {
   if (USE_MOCKS) {
     let result = [...mockEvents];
 
@@ -211,7 +212,15 @@ export async function getEvents(
         : a.event_date.localeCompare(b.event_date),
     );
 
-    return result;
+    const total = result.length;
+    const page = filters.page && filters.page > 0 ? filters.page : 1;
+    const pageSize = filters.page_size && filters.page_size > 0 ? filters.page_size : 10;
+    const start = (page - 1) * pageSize;
+
+    return {
+      items: result.slice(start, start + pageSize),
+      total,
+    };
   }
 
   const params = new URLSearchParams();
@@ -227,9 +236,11 @@ export async function getEvents(
 
   const query = params.toString();
 
-  return request<Event[]>(
+  return request<EventsResponse>(
     `/events${query ? `?${query}` : ''}`,
   );
+
+
 }
 
 export async function getEventById(id: number): Promise<Event> {

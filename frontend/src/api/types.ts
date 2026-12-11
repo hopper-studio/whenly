@@ -28,4 +28,11 @@ export interface EventFilters {
   date_to?: string;
   upcoming?: boolean;
   sort?: 'asc' | 'desc';
+  page?: number;
+  page_size?: number;
+}
+
+export interface EventsResponse {
+  items: Event[];
+  total: number;
 }

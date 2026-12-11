@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   createEvent,
   deleteEvent,
@@ -12,15 +12,32 @@ import DeleteModal from './components/DeleteModal';
 import EventDetails from './components/EventDetails';
 import EventForm from './components/EventForm';
 import EventList from './components/EventList';
+import CategoryMultiSelect from './components/CategoryMultiSelect';
+
+
+const PAGE_SIZE = 10;
 
 function readFiltersFromUrl(): EventFilters {
   const params = new URLSearchParams(window.location.search);
+  const rawPage = Number.parseInt(params.get('page') ?? '1', 10);
+  const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+
   const next: EventFilters = {
     sort: params.get('sort') === 'desc' ? 'desc' : 'asc',
+    page,
+    page_size: PAGE_SIZE,
   };
 
-  const category = [...new Set(params.getAll('category').flatMap((value) => value.split(',')).filter(Boolean))];
-  const search = params.get('search');
+  const category = [
+    ...new Set(
+      params
+        .getAll('category')
+        .flatMap((value) => value.split(','))
+        .map((value) => value.trim())
+        .filter(Boolean),
+    ),
+  ];
+  const search = params.get('search')?.trim();
   const dateFrom = params.get('date_from');
   const dateTo = params.get('date_to');
   const upcoming = params.get('upcoming');
@@ -49,6 +66,7 @@ function writeStateToUrl(nextFilters: EventFilters, eventId: number | null) {
   if (nextFilters.date_to) params.set('date_to', nextFilters.date_to);
   if (nextFilters.upcoming) params.set('upcoming', 'true');
   if (nextFilters.sort && nextFilters.sort !== 'asc') params.set('sort', nextFilters.sort);
+  if (nextFilters.page && nextFilters.page > 1) params.set('page', String(nextFilters.page));
   if (eventId !== null) params.set('event', String(eventId));
 
   const query = params.toString();
@@ -77,7 +95,9 @@ export default function App() {
   const [filters, setFilters] = useState<EventFilters>(initialFilters);
   const [dateFrom, setDateFrom] = useState(initialFilters.date_from ?? '');
   const [dateTo, setDateTo] = useState(initialFilters.date_to ?? '');
-  const [selectedCategories, setSelectedCategories] = useState<string[]>(initialFilters.category ?? []);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(
+    initialFilters.category ?? [],
+  );
   const [search, setSearch] = useState(initialFilters.search ?? '');
   const [upcomingOnly, setUpcomingOnly] = useState(Boolean(initialFilters.upcoming));
 
@@ -91,19 +111,28 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
 
+  const searchTimerRef = useRef<number | null>(null);
+  const currentPage = filters.page ?? 1;
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+
   async function refresh(nextFilters = filters) {
     setLoading(true);
     setError('');
     setCanRetry(true);
     try {
-      const results = await getEvents(nextFilters);
-      setEvents(results);
-      if (Object.keys(nextFilters).every((key) => key === 'sort')) setTotalCount(results.length);
+      const response = await getEvents(nextFilters);
+      setEvents(response.items);
+      setTotalCount(response.total);
     } catch (err) {
       const apiError = err as ValidationError;
       if (apiError?.code === 'VALIDATION_ERROR') {
-        const fieldMessage = apiError.fields?.date_to || apiError.fields?.date_from;
+        const fieldMessage =
+          apiError.fields?.date_to ||
+          apiError.fields?.date_from ||
+          apiError.fields?.page ||
+          apiError.fields?.page_size;
         setEvents([]);
+        setTotalCount(0);
         setCanRetry(false);
         setError(fieldMessage || apiError.message);
       } else {
@@ -148,27 +177,36 @@ export default function App() {
       .then(setCategories)
       .catch(() => setError('Не удалось загрузить категории.'));
 
-    void getEvents({ sort: 'asc' }).then((allEvents) => setTotalCount(allEvents.length)).catch(() => undefined);
-
     void refresh(initialFilters);
 
     if (initialEventId !== null) {
       void showDetails(initialEventId);
     }
+
+    return () => {
+      if (searchTimerRef.current !== null) {
+        window.clearTimeout(searchTimerRef.current);
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function commitFilters(next: EventFilters) {
-    setFilters(next);
-    writeStateToUrl(next, activeEventId);
-    void refresh(next);
+    const normalized: EventFilters = {
+      ...next,
+      page: next.page && next.page > 0 ? next.page : 1,
+      page_size: PAGE_SIZE,
+    };
+    setFilters(normalized);
+    writeStateToUrl(normalized, activeEventId);
+    void refresh(normalized);
   }
 
   function handleDateFromChange(nextValue: string) {
     setDateFrom(nextValue);
     if (!isCompleteDate(nextValue)) return;
 
-    const next: EventFilters = { ...filters };
+    const next: EventFilters = { ...filters, page: 1 };
     if (nextValue) next.date_from = nextValue;
     else delete next.date_from;
     commitFilters(next);
@@ -178,50 +216,62 @@ export default function App() {
     setDateTo(nextValue);
     if (!isCompleteDate(nextValue)) return;
 
-    const next: EventFilters = { ...filters };
+    const next: EventFilters = { ...filters, page: 1 };
     if (nextValue) next.date_to = nextValue;
     else delete next.date_to;
     commitFilters(next);
   }
 
-  function handleCategoryChange(nextCategory: string) {
-    const updated = selectedCategories.includes(nextCategory)
-      ? selectedCategories.filter((item) => item !== nextCategory)
-      : [...selectedCategories, nextCategory];
-    setSelectedCategories(updated);
-    const next: EventFilters = { ...filters };
-    if (updated.length) next.category = updated;
+  function handleCategoriesChange(nextCategories: string[]) {
+    setSelectedCategories(nextCategories);
+    const next: EventFilters = { ...filters, page: 1 };
+    if (nextCategories.length > 0) next.category = nextCategories;
     else delete next.category;
     commitFilters(next);
   }
 
+
   function handleSearchChange(value: string) {
     setSearch(value);
-    const next: EventFilters = { ...filters };
-    if (value.trim()) next.search = value.trim();
-    else delete next.search;
-    commitFilters(next);
+    if (searchTimerRef.current !== null) {
+      window.clearTimeout(searchTimerRef.current);
+    }
+    searchTimerRef.current = window.setTimeout(() => {
+      const next: EventFilters = { ...filters, page: 1 };
+      if (value.trim()) next.search = value.trim();
+      else delete next.search;
+      commitFilters(next);
+    }, 300);
   }
 
   function handleSortChange(nextSort: 'asc' | 'desc') {
-    commitFilters({ ...filters, sort: nextSort });
+    commitFilters({ ...filters, sort: nextSort, page: 1 });
   }
 
   function handleUpcomingToggle(checked: boolean) {
     setUpcomingOnly(checked);
-    const next: EventFilters = { ...filters };
+    const next: EventFilters = { ...filters, page: 1 };
     if (checked) next.upcoming = true;
     else delete next.upcoming;
     commitFilters(next);
   }
 
+  function handlePageChange(nextPage: number) {
+    if (nextPage < 1 || nextPage > totalPages || nextPage === currentPage) return;
+    commitFilters({ ...filters, page: nextPage });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function resetFilters() {
+    if (searchTimerRef.current !== null) {
+      window.clearTimeout(searchTimerRef.current);
+    }
     setDateFrom('');
     setDateTo('');
     setSelectedCategories([]);
     setSearch('');
     setUpcomingOnly(false);
-    commitFilters({ sort: 'asc' });
+    commitFilters({ sort: 'asc', page: 1, page_size: PAGE_SIZE });
   }
 
   async function saveEvent(data: EventInput) {
@@ -230,19 +280,18 @@ export default function App() {
     setEditing(null);
     setShowForm(false);
     await refresh();
-    void getEvents({ sort: 'asc' }).then((allEvents) => setTotalCount(allEvents.length)).catch(() => undefined);
   }
 
   async function confirmDelete() {
     if (!deleting) return;
     const deletedId = deleting.id;
     await deleteEvent(deletedId);
-    setEvents((current) => current.filter((event) => event.id !== deletedId));
-    setTotalCount((count) => Math.max(0, count - 1));
     if (activeEventId === deletedId) {
       closeDetails();
     }
     setDeleting(null);
+    const nextPage = events.length === 1 && currentPage > 1 ? currentPage - 1 : currentPage;
+    commitFilters({ ...filters, page: nextPage });
   }
 
   return (
@@ -318,6 +367,7 @@ export default function App() {
               onChange={(event) => handleSearchChange(event.target.value)}
             />
           </label>
+
           <label>
             <span>Дата с</span>
             <input
@@ -340,17 +390,14 @@ export default function App() {
             />
           </label>
 
-          <fieldset className="category-filter">
-            <legend>Тип события</legend>
-            <div className="category-options">
-              {categories.map((item) => (
-                <label key={item.id}>
-                  <input type="checkbox" checked={selectedCategories.includes(item.id)} onChange={() => handleCategoryChange(item.id)} />
-                  <span>{item.name}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <div className="category-filter-field">
+            <span className="filter-field-label">Тип события</span>
+            <CategoryMultiSelect
+              categories={categories}
+              selected={selectedCategories}
+              onChange={handleCategoriesChange}
+            />
+          </div>
 
           <label className="sort-filter">
             <span>Сортировка</span>
@@ -401,7 +448,9 @@ export default function App() {
                     : 'Полная городская афиша с учётом выбранных фильтров'}
                 </p>
               </div>
-              <span className="events-count">Показано: {events.length} из {totalCount}</span>
+              <span className="events-count">
+                Показано: {events.length} из {totalCount}
+              </span>
             </div>
 
             <EventList
@@ -416,6 +465,30 @@ export default function App() {
               }}
               onDelete={setDeleting}
             />
+
+            {totalPages > 1 && (
+              <nav className="pagination-bar" aria-label="Навигация по страницам">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={currentPage <= 1}
+                  onClick={() => handlePageChange(currentPage - 1)}
+                >
+                  ← Назад
+                </button>
+                <span className="pagination-info">
+                  Страница {currentPage} из {totalPages}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => handlePageChange(currentPage + 1)}
+                >
+                  Вперёд →
+                </button>
+              </nav>
+            )}
           </section>
         )}
       </main>
