@@ -81,6 +81,7 @@ CREATE INDEX IF NOT EXISTS idx_events_category_date ON events (category, event_d
 
 | Метод | Путь | Назначение | Коды ответа |
 | :--- | :--- | :--- | :--- |
+| `GET` | `/api/health` | Проверка работоспособности сервера (`{"status":"ok"}`) | `200` |
 | `GET` | `/api/categories` | Получить список всех категорий для селектов | `200` |
 | `GET` | `/api/events` | Получить страницу мероприятий с фильтрами, поиском и сортировкой | `200`, `400` |
 | `GET` | `/api/events/{id}` | Получить полную карточку мероприятия | `200`, `400`, `404` |
@@ -101,7 +102,7 @@ CREATE INDEX IF NOT EXISTS idx_events_category_date ON events (category, event_d
 
 #### 2. `GET /api/events`
 Поддерживает необязательные query-параметры (отражаются в URL фронтенда вместе с параметром `event={id}` при открытии карточки мероприятия):
-* `category` — одна или несколько категорий через запятую (например, `concerts` или `concerts,exhibitions`; фильтруется в SQL через `category = ANY($N)`)
+* `category` — одна или несколько категорий через запятую (`?category=concerts,exhibitions`) или повторяющимися параметрами (`?category=concerts&category=exhibitions`); фильтруется в SQL через `category = ANY($N)`
 * `search` — регистронезависимый поиск по подстроке в названии (`title ILIKE '%' || $N || '%' ESCAPE '\'`)
 * `date_from` — начало периода в формате `YYYY-MM-DD` (включительно: `event_date >= $N`)
 * `date_to` — конец периода в формате `YYYY-MM-DD` (включительно: `event_date <= $N`; если `date_from > date_to`, возвращается `400 Bad Request`)
@@ -181,18 +182,20 @@ whenly/
 ├── README.md
 ├── Dockerfile               # Multi-stage сборка фронтенда (Vite) и Go-сервера
 ├── docker-compose.yml       # Оркестрация контейнеров приложения и PostgreSQL 18
+├── .env.example             # Шаблон переменных окружения для Docker Compose
 ├── .gitignore
 ├── LICENSE
 ├── db/
 │   ├── schema.sql           # Создание таблицы events и индексов
-│   └── seed.sql             # Тестовые данные (события в прошлом, сегодня и будущем)
+│   └── seed.sql             # Инициализация тестовых данных (прошлое, сегодня, будущее)
 ├── backend/
 │   ├── go.mod
+│   ├── test_events.json     # Набор тестовых мероприятий для seed-скрипта
 │   ├── cmd/server/main.go
 │   └── internal/
 │       ├── models/          # Структуры Event, Category и фиксированный список категорий
 │       ├── repository/      # CRUD, COUNT(*) и динамические параметризованные SQL-фильтры
-│       └── handlers/        # HTTP-обработчики эндпоинтов /api/* и валидация ввода
+│       └── handlers/api/    # HTTP-обработчики /api/categories, /api/events и валидация
 └── frontend/
     ├── package.json
     └── src/
