@@ -4,6 +4,7 @@ import type {
   EventInput,
   EventFilters,
   ValidationError,
+  EventsResponse
 } from './types';
 
 const API_URL = '/api';
@@ -170,14 +171,19 @@ export async function getCategories(): Promise<Category[]> {
 
 export async function getEvents(
   filters: EventFilters = {},
-): Promise<Event[]> {
+): Promise<EventsResponse> {
   if (USE_MOCKS) {
     let result = [...mockEvents];
 
-    if (filters.category) {
+    if (filters.category?.length) {
       result = result.filter(
-        event => event.category === filters.category,
+        event => filters.category!.includes(event.category),
       );
+    }
+
+    if (filters.search) {
+      const query = filters.search.toLocaleLowerCase();
+      result = result.filter(event => event.title.toLocaleLowerCase().includes(query));
     }
 
     if (filters.date_from) {
@@ -206,22 +212,35 @@ export async function getEvents(
         : a.event_date.localeCompare(b.event_date),
     );
 
-    return result;
+    const total = result.length;
+    const page = filters.page && filters.page > 0 ? filters.page : 1;
+    const pageSize = filters.page_size && filters.page_size > 0 ? filters.page_size : 10;
+    const start = (page - 1) * pageSize;
+
+    return {
+      items: result.slice(start, start + pageSize),
+      total,
+    };
   }
 
   const params = new URLSearchParams();
 
   Object.entries(filters).forEach(([key, value]) => {
-    if (value !== undefined && value !== '') {
+    if (value === undefined || value === '') return;
+    if (key === 'category' && Array.isArray(value)) {
+      value.forEach((category) => params.append('category', category));
+    } else {
       params.append(key, String(value));
     }
   });
 
   const query = params.toString();
 
-  return request<Event[]>(
+  return request<EventsResponse>(
     `/events${query ? `?${query}` : ''}`,
   );
+
+
 }
 
 export async function getEventById(id: number): Promise<Event> {

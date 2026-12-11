@@ -1152,38 +1152,293 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .modal-overlay::-webkit-scroll
   accent-color: #9BC9BE;
 }
 
-.field-error {
-  color: var(--danger);
-  font-size: 12px;
-  font-weight: 500;
+/* Search and aesthetic category multi-select */
+.filter-bar {
+  align-items: end;
+  flex-wrap: wrap;
 }
 
-.admin-app:has(.sidebar.is-collapsed) .add-event-button {
+.filter-bar .search-filter {
+  flex: 1 1 220px;
+}
+
+.category-filter-field {
+  display: grid;
+  gap: 5px;
+  min-width: 205px;
+}
+
+.filter-field-label {
+  color: #213843;
+  font-size: 15px;
+}
+
+.theme-dark .filter-field-label {
+  color: #F6F3ED;
+}
+
+.category-multiselect {
+  position: relative;
+  width: 100%;
+}
+
+.multiselect-trigger {
+  width: 100%;
+  height: 40px;
+  padding: 0 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #fffcf8;
+  color: #213843;
+  border: 1px solid #d9d3c9;
+  border-radius: 7px;
+  font-size: 15px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.multiselect-trigger:hover,
+.multiselect-trigger.is-open {
+  border-color: #305f61;
+}
+
+.multiselect-trigger.is-open {
+  box-shadow: 0 0 0 3px rgba(48, 95, 97, 0.12);
+}
+
+.multiselect-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.multiselect-placeholder {
+  color: #7c8589;
+}
+
+.multiselect-single {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.multiselect-dots {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
 }
 
-@media (max-width: 1350px) {
-  .filter-bar .sort-filter {
-    display: grid;
+.multiselect-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.multiselect-clear-icon {
+  width: 18px;
+  height: 18px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ebe4d8;
+  color: #213843;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.multiselect-clear-icon:hover {
+  background: #d9d0c1;
+}
+
+.multiselect-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  width: 350px;
+  max-width: calc(100vw - 32px);
+  padding: 12px;
+  background: #fffcf8;
+  border: 1px solid #d9d3c9;
+  border-radius: 12px;
+  box-shadow: 0 14px 34px rgba(33, 56, 67, 0.15);
+}
+
+.multiselect-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #ece6dc;
+  font-size: 12px;
+  font-weight: 700;
+  color: #435760;
+}
+
+.multiselect-reset-btn {
+  border: 0;
+  background: none;
+  color: #305f61;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 0;
+}
+
+.multiselect-reset-btn:hover {
+  text-decoration: underline;
+}
+
+.multiselect-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.multiselect-item {
+  min-width: 0 !important;
+  padding: 7px 8px;
+  display: flex !important;
+  grid-template-columns: none !important;
+  align-items: center;
+  gap: 7px !important;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 13px !important;
+  color: #213843 !important;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.multiselect-item:hover {
+  background: #f3ebdd;
+}
+
+.multiselect-item.is-checked {
+  background: #e6efec;
+  border-color: #97bbb5;
+  font-weight: 600;
+}
+
+.multiselect-item input[type='checkbox'] {
+  width: 15px !important;
+  height: 15px !important;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: #305f61;
+  cursor: pointer;
+}
+
+.multiselect-item-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Signature category dot colors */
+.cat-mark-concerts { background: #DA6D58; }
+.cat-mark-workshops { background: #FEAF76; }
+.cat-mark-sport { background: #468D8B; }
+.cat-mark-humor { background: #B76C78; }
+.cat-mark-open-days { background: #8C9A69; }
+.cat-mark-entertainment { background: #EDBE69; }
+.cat-mark-culture { background: #DABF9B; }
+.cat-mark-exhibitions { background: #74B3A8; }
+.cat-mark-city-holidays { background: #A85139; }
+.cat-mark-cinema { background: #476B84; }
+.cat-mark-excursions { background: #345F55; }
+
+/* Dark theme overrides */
+.theme-dark .multiselect-trigger,
+.theme-dark .multiselect-popover {
+  background: #414447;
+  border-color: #62666A;
+  color: #F6F3ED;
+}
+
+.theme-dark .multiselect-trigger:hover,
+.theme-dark .multiselect-trigger.is-open {
+  border-color: #9BC9BE;
+}
+
+.theme-dark .multiselect-placeholder {
+  color: #a8adad;
+}
+
+.theme-dark .multiselect-clear-icon {
+  background: #53575b;
+  color: #F6F3ED;
+}
+
+.theme-dark .multiselect-header {
+  border-bottom-color: #55595d;
+  color: #c0c6c3;
+}
+
+.theme-dark .multiselect-reset-btn {
+  color: #9BC9BE;
+}
+
+.theme-dark .multiselect-item {
+  color: #F6F3ED !important;
+}
+
+.theme-dark .multiselect-item:hover {
+  background: #4d5155;
+}
+
+.theme-dark .multiselect-item.is-checked {
+  background: #394d4c;
+  border-color: #597976;
+}
+
+.theme-dark .multiselect-item input[type='checkbox'] {
+  accent-color: #9BC9BE;
+}
+
+@media (max-width: 650px) {
+  .category-filter-field {
+    grid-column: 1 / -1;
+  }
+
+  .multiselect-grid {
+    grid-template-columns: 1fr;
   }
 }
 
-.details-actions {
+
+.pagination-bar {
+  margin-top: 24px;
   display: flex;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
 }
 
-.details-modal .btn-secondary {
-  background: #f3eee6;
+.pagination-bar .btn-secondary {
+  background: #f3ebdd;
   color: #213843;
   border: 1px solid #d9d3c9;
 }
 
-.theme-dark .details-modal .btn-secondary {
+.pagination-info {
+  font-size: 14px;
+  font-weight: 700;
+  color: #213843;
+}
+
+.theme-dark .pagination-bar .btn-secondary {
   background: #414447;
   color: #F6F3ED;
   border-color: #62666A;
+}
+
+.theme-dark .pagination-info {
+  color: #F6F3ED;
 }

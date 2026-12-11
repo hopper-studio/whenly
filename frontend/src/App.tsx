@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   createEvent,
   deleteEvent,
@@ -12,19 +12,38 @@ import DeleteModal from './components/DeleteModal';
 import EventDetails from './components/EventDetails';
 import EventForm from './components/EventForm';
 import EventList from './components/EventList';
+import CategoryMultiSelect from './components/CategoryMultiSelect';
+
+
+const PAGE_SIZE = 10;
 
 function readFiltersFromUrl(): EventFilters {
   const params = new URLSearchParams(window.location.search);
+  const rawPage = Number.parseInt(params.get('page') ?? '1', 10);
+  const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+
   const next: EventFilters = {
     sort: params.get('sort') === 'desc' ? 'desc' : 'asc',
+    page,
+    page_size: PAGE_SIZE,
   };
 
-  const category = params.get('category');
+  const category = [
+    ...new Set(
+      params
+        .getAll('category')
+        .flatMap((value) => value.split(','))
+        .map((value) => value.trim())
+        .filter(Boolean),
+    ),
+  ];
+  const search = params.get('search')?.trim();
   const dateFrom = params.get('date_from');
   const dateTo = params.get('date_to');
   const upcoming = params.get('upcoming');
 
-  if (category) next.category = category;
+  if (category.length) next.category = category;
+  if (search) next.search = search;
   if (dateFrom) next.date_from = dateFrom;
   if (dateTo) next.date_to = dateTo;
   if (upcoming === 'true' || upcoming === '1') next.upcoming = true;
@@ -41,11 +60,13 @@ function readEventIdFromUrl(): number | null {
 
 function writeStateToUrl(nextFilters: EventFilters, eventId: number | null) {
   const params = new URLSearchParams();
-  if (nextFilters.category) params.set('category', nextFilters.category);
+  nextFilters.category?.forEach((value) => params.append('category', value));
+  if (nextFilters.search) params.set('search', nextFilters.search);
   if (nextFilters.date_from) params.set('date_from', nextFilters.date_from);
   if (nextFilters.date_to) params.set('date_to', nextFilters.date_to);
   if (nextFilters.upcoming) params.set('upcoming', 'true');
   if (nextFilters.sort && nextFilters.sort !== 'asc') params.set('sort', nextFilters.sort);
+  if (nextFilters.page && nextFilters.page > 1) params.set('page', String(nextFilters.page));
   if (eventId !== null) params.set('event', String(eventId));
 
   const query = params.toString();
@@ -65,6 +86,7 @@ export default function App() {
   const [initialEventId] = useState<number | null>(() => readEventIdFromUrl());
 
   const [events, setEvents] = useState<Event[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -73,7 +95,10 @@ export default function App() {
   const [filters, setFilters] = useState<EventFilters>(initialFilters);
   const [dateFrom, setDateFrom] = useState(initialFilters.date_from ?? '');
   const [dateTo, setDateTo] = useState(initialFilters.date_to ?? '');
-  const [category, setCategory] = useState(initialFilters.category ?? '');
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(
+    initialFilters.category ?? [],
+  );
+  const [search, setSearch] = useState(initialFilters.search ?? '');
   const [upcomingOnly, setUpcomingOnly] = useState(Boolean(initialFilters.upcoming));
 
   const [editing, setEditing] = useState<Event | null>(null);
@@ -86,17 +111,28 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
 
+  const searchTimerRef = useRef<number | null>(null);
+  const currentPage = filters.page ?? 1;
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+
   async function refresh(nextFilters = filters) {
     setLoading(true);
     setError('');
     setCanRetry(true);
     try {
-      setEvents(await getEvents(nextFilters));
+      const response = await getEvents(nextFilters);
+      setEvents(response.items);
+      setTotalCount(response.total);
     } catch (err) {
       const apiError = err as ValidationError;
       if (apiError?.code === 'VALIDATION_ERROR') {
-        const fieldMessage = apiError.fields?.date_to || apiError.fields?.date_from;
+        const fieldMessage =
+          apiError.fields?.date_to ||
+          apiError.fields?.date_from ||
+          apiError.fields?.page ||
+          apiError.fields?.page_size;
         setEvents([]);
+        setTotalCount(0);
         setCanRetry(false);
         setError(fieldMessage || apiError.message);
       } else {
@@ -146,20 +182,31 @@ export default function App() {
     if (initialEventId !== null) {
       void showDetails(initialEventId);
     }
+
+    return () => {
+      if (searchTimerRef.current !== null) {
+        window.clearTimeout(searchTimerRef.current);
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function commitFilters(next: EventFilters) {
-    setFilters(next);
-    writeStateToUrl(next, activeEventId);
-    void refresh(next);
+    const normalized: EventFilters = {
+      ...next,
+      page: next.page && next.page > 0 ? next.page : 1,
+      page_size: PAGE_SIZE,
+    };
+    setFilters(normalized);
+    writeStateToUrl(normalized, activeEventId);
+    void refresh(normalized);
   }
 
   function handleDateFromChange(nextValue: string) {
     setDateFrom(nextValue);
     if (!isCompleteDate(nextValue)) return;
 
-    const next: EventFilters = { ...filters };
+    const next: EventFilters = { ...filters, page: 1 };
     if (nextValue) next.date_from = nextValue;
     else delete next.date_from;
     commitFilters(next);
@@ -169,38 +216,62 @@ export default function App() {
     setDateTo(nextValue);
     if (!isCompleteDate(nextValue)) return;
 
-    const next: EventFilters = { ...filters };
+    const next: EventFilters = { ...filters, page: 1 };
     if (nextValue) next.date_to = nextValue;
     else delete next.date_to;
     commitFilters(next);
   }
 
-  function handleCategoryChange(nextCategory: string) {
-    setCategory(nextCategory);
-    const next: EventFilters = { ...filters };
-    if (nextCategory) next.category = nextCategory;
+  function handleCategoriesChange(nextCategories: string[]) {
+    setSelectedCategories(nextCategories);
+    const next: EventFilters = { ...filters, page: 1 };
+    if (nextCategories.length > 0) next.category = nextCategories;
     else delete next.category;
     commitFilters(next);
   }
 
+
+  function handleSearchChange(value: string) {
+    setSearch(value);
+    if (searchTimerRef.current !== null) {
+      window.clearTimeout(searchTimerRef.current);
+    }
+    searchTimerRef.current = window.setTimeout(() => {
+      const next: EventFilters = { ...filters, page: 1 };
+      if (value.trim()) next.search = value.trim();
+      else delete next.search;
+      commitFilters(next);
+    }, 300);
+  }
+
   function handleSortChange(nextSort: 'asc' | 'desc') {
-    commitFilters({ ...filters, sort: nextSort });
+    commitFilters({ ...filters, sort: nextSort, page: 1 });
   }
 
   function handleUpcomingToggle(checked: boolean) {
     setUpcomingOnly(checked);
-    const next: EventFilters = { ...filters };
+    const next: EventFilters = { ...filters, page: 1 };
     if (checked) next.upcoming = true;
     else delete next.upcoming;
     commitFilters(next);
   }
 
+  function handlePageChange(nextPage: number) {
+    if (nextPage < 1 || nextPage > totalPages || nextPage === currentPage) return;
+    commitFilters({ ...filters, page: nextPage });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function resetFilters() {
+    if (searchTimerRef.current !== null) {
+      window.clearTimeout(searchTimerRef.current);
+    }
     setDateFrom('');
     setDateTo('');
-    setCategory('');
+    setSelectedCategories([]);
+    setSearch('');
     setUpcomingOnly(false);
-    commitFilters({ sort: 'asc' });
+    commitFilters({ sort: 'asc', page: 1, page_size: PAGE_SIZE });
   }
 
   async function saveEvent(data: EventInput) {
@@ -215,11 +286,12 @@ export default function App() {
     if (!deleting) return;
     const deletedId = deleting.id;
     await deleteEvent(deletedId);
-    setEvents((current) => current.filter((event) => event.id !== deletedId));
     if (activeEventId === deletedId) {
       closeDetails();
     }
     setDeleting(null);
+    const nextPage = events.length === 1 && currentPage > 1 ? currentPage - 1 : currentPage;
+    commitFilters({ ...filters, page: nextPage });
   }
 
   return (
@@ -286,6 +358,16 @@ export default function App() {
         </div>
 
         <div className="filter-bar" role="search">
+          <label className="search-filter">
+            <span>Поиск по названию</span>
+            <input
+              type="search"
+              placeholder="Введите название события"
+              value={search}
+              onChange={(event) => handleSearchChange(event.target.value)}
+            />
+          </label>
+
           <label>
             <span>Дата с</span>
             <input
@@ -308,25 +390,14 @@ export default function App() {
             />
           </label>
 
-          <label className="category-filter">
-            <span>Тип события</span>
-            <select
-              className={category ? `category-select category-${category}` : 'category-select'}
-              value={category}
-              onChange={(event) => handleCategoryChange(event.target.value)}
-            >
-              <option value="">Все категории</option>
-              {categories.map((item) => (
-                <option
-                  className={`category-option category-${item.id}`}
-                  key={item.id}
-                  value={item.id}
-                >
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="category-filter-field">
+            <span className="filter-field-label">Тип события</span>
+            <CategoryMultiSelect
+              categories={categories}
+              selected={selectedCategories}
+              onChange={handleCategoriesChange}
+            />
+          </div>
 
           <label className="sort-filter">
             <span>Сортировка</span>
@@ -377,7 +448,9 @@ export default function App() {
                     : 'Полная городская афиша с учётом выбранных фильтров'}
                 </p>
               </div>
-              <span className="events-count">Найдено: {events.length}</span>
+              <span className="events-count">
+                Показано: {events.length} из {totalCount}
+              </span>
             </div>
 
             <EventList
@@ -392,6 +465,30 @@ export default function App() {
               }}
               onDelete={setDeleting}
             />
+
+            {totalPages > 1 && (
+              <nav className="pagination-bar" aria-label="Навигация по страницам">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={currentPage <= 1}
+                  onClick={() => handlePageChange(currentPage - 1)}
+                >
+                  ← Назад
+                </button>
+                <span className="pagination-info">
+                  Страница {currentPage} из {totalPages}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => handlePageChange(currentPage + 1)}
+                >
+                  Вперёд →
+                </button>
+              </nav>
+            )}
           </section>
         )}
       </main>
