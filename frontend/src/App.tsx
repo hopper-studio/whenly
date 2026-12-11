@@ -19,12 +19,14 @@ function readFiltersFromUrl(): EventFilters {
     sort: params.get('sort') === 'desc' ? 'desc' : 'asc',
   };
 
-  const category = params.get('category');
+  const category = [...new Set(params.getAll('category').flatMap((value) => value.split(',')).filter(Boolean))];
+  const search = params.get('search');
   const dateFrom = params.get('date_from');
   const dateTo = params.get('date_to');
   const upcoming = params.get('upcoming');
 
-  if (category) next.category = category;
+  if (category.length) next.category = category;
+  if (search) next.search = search;
   if (dateFrom) next.date_from = dateFrom;
   if (dateTo) next.date_to = dateTo;
   if (upcoming === 'true' || upcoming === '1') next.upcoming = true;
@@ -41,7 +43,8 @@ function readEventIdFromUrl(): number | null {
 
 function writeStateToUrl(nextFilters: EventFilters, eventId: number | null) {
   const params = new URLSearchParams();
-  if (nextFilters.category) params.set('category', nextFilters.category);
+  nextFilters.category?.forEach((value) => params.append('category', value));
+  if (nextFilters.search) params.set('search', nextFilters.search);
   if (nextFilters.date_from) params.set('date_from', nextFilters.date_from);
   if (nextFilters.date_to) params.set('date_to', nextFilters.date_to);
   if (nextFilters.upcoming) params.set('upcoming', 'true');
@@ -65,6 +68,7 @@ export default function App() {
   const [initialEventId] = useState<number | null>(() => readEventIdFromUrl());
 
   const [events, setEvents] = useState<Event[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -73,7 +77,8 @@ export default function App() {
   const [filters, setFilters] = useState<EventFilters>(initialFilters);
   const [dateFrom, setDateFrom] = useState(initialFilters.date_from ?? '');
   const [dateTo, setDateTo] = useState(initialFilters.date_to ?? '');
-  const [category, setCategory] = useState(initialFilters.category ?? '');
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(initialFilters.category ?? []);
+  const [search, setSearch] = useState(initialFilters.search ?? '');
   const [upcomingOnly, setUpcomingOnly] = useState(Boolean(initialFilters.upcoming));
 
   const [editing, setEditing] = useState<Event | null>(null);
@@ -91,7 +96,9 @@ export default function App() {
     setError('');
     setCanRetry(true);
     try {
-      setEvents(await getEvents(nextFilters));
+      const results = await getEvents(nextFilters);
+      setEvents(results);
+      if (Object.keys(nextFilters).every((key) => key === 'sort')) setTotalCount(results.length);
     } catch (err) {
       const apiError = err as ValidationError;
       if (apiError?.code === 'VALIDATION_ERROR') {
@@ -141,6 +148,8 @@ export default function App() {
       .then(setCategories)
       .catch(() => setError('Не удалось загрузить категории.'));
 
+    void getEvents({ sort: 'asc' }).then((allEvents) => setTotalCount(allEvents.length)).catch(() => undefined);
+
     void refresh(initialFilters);
 
     if (initialEventId !== null) {
@@ -176,10 +185,21 @@ export default function App() {
   }
 
   function handleCategoryChange(nextCategory: string) {
-    setCategory(nextCategory);
+    const updated = selectedCategories.includes(nextCategory)
+      ? selectedCategories.filter((item) => item !== nextCategory)
+      : [...selectedCategories, nextCategory];
+    setSelectedCategories(updated);
     const next: EventFilters = { ...filters };
-    if (nextCategory) next.category = nextCategory;
+    if (updated.length) next.category = updated;
     else delete next.category;
+    commitFilters(next);
+  }
+
+  function handleSearchChange(value: string) {
+    setSearch(value);
+    const next: EventFilters = { ...filters };
+    if (value.trim()) next.search = value.trim();
+    else delete next.search;
     commitFilters(next);
   }
 
@@ -198,7 +218,8 @@ export default function App() {
   function resetFilters() {
     setDateFrom('');
     setDateTo('');
-    setCategory('');
+    setSelectedCategories([]);
+    setSearch('');
     setUpcomingOnly(false);
     commitFilters({ sort: 'asc' });
   }
@@ -209,6 +230,7 @@ export default function App() {
     setEditing(null);
     setShowForm(false);
     await refresh();
+    void getEvents({ sort: 'asc' }).then((allEvents) => setTotalCount(allEvents.length)).catch(() => undefined);
   }
 
   async function confirmDelete() {
@@ -216,6 +238,7 @@ export default function App() {
     const deletedId = deleting.id;
     await deleteEvent(deletedId);
     setEvents((current) => current.filter((event) => event.id !== deletedId));
+    setTotalCount((count) => Math.max(0, count - 1));
     if (activeEventId === deletedId) {
       closeDetails();
     }
@@ -286,6 +309,15 @@ export default function App() {
         </div>
 
         <div className="filter-bar" role="search">
+          <label className="search-filter">
+            <span>Поиск по названию</span>
+            <input
+              type="search"
+              placeholder="Введите название события"
+              value={search}
+              onChange={(event) => handleSearchChange(event.target.value)}
+            />
+          </label>
           <label>
             <span>Дата с</span>
             <input
@@ -308,25 +340,17 @@ export default function App() {
             />
           </label>
 
-          <label className="category-filter">
-            <span>Тип события</span>
-            <select
-              className={category ? `category-select category-${category}` : 'category-select'}
-              value={category}
-              onChange={(event) => handleCategoryChange(event.target.value)}
-            >
-              <option value="">Все категории</option>
+          <fieldset className="category-filter">
+            <legend>Тип события</legend>
+            <div className="category-options">
               {categories.map((item) => (
-                <option
-                  className={`category-option category-${item.id}`}
-                  key={item.id}
-                  value={item.id}
-                >
-                  {item.name}
-                </option>
+                <label key={item.id}>
+                  <input type="checkbox" checked={selectedCategories.includes(item.id)} onChange={() => handleCategoryChange(item.id)} />
+                  <span>{item.name}</span>
+                </label>
               ))}
-            </select>
-          </label>
+            </div>
+          </fieldset>
 
           <label className="sort-filter">
             <span>Сортировка</span>
@@ -377,7 +401,7 @@ export default function App() {
                     : 'Полная городская афиша с учётом выбранных фильтров'}
                 </p>
               </div>
-              <span className="events-count">Найдено: {events.length}</span>
+              <span className="events-count">Показано: {events.length} из {totalCount}</span>
             </div>
 
             <EventList

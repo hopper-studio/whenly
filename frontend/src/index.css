@@ -1152,6 +1152,26 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .modal-overlay::-webkit-scroll
   accent-color: #9BC9BE;
 }
 
+/* Search and multi-category filters. */
+.filter-bar .search-filter { flex: 1 1 220px; }
+.filter-bar .category-filter {
+  align-self: flex-start;
+  min-width: 190px;
+  max-height: 116px;
+  padding: 7px 10px 9px;
+  overflow: auto;
+  background: #fffcf8;
+  border: 1px solid #d9d3c9;
+  border-radius: 7px;
+  color: #213843;
+}
+.filter-bar .category-filter legend { padding: 0 4px; color: #213843; font-size: 11px; }
+.category-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 9px; }
+.category-options label { min-width: 0 !important; display: flex !important; grid-template-columns: none !important; align-items: center; gap: 5px !important; color: inherit !important; font-size: 11px !important; }
+.category-options input { width: 14px !important; height: 14px !important; accent-color: var(--palette-mint, #305f61); }
+.theme-dark .filter-bar .category-filter { background: #414447; color: #f6f3ed; border-color: #62666a; }
+.theme-dark .filter-bar .category-filter legend { color: #f6f3ed; }
+
 .field-error {
   color: var(--danger);
   font-size: 12px;
