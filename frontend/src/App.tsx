@@ -336,7 +336,6 @@ export default function App() {
             ＋ Добавить событие
           </button>
         </div>
-        <a className="about-link" href="#about">О проекте</a>
       </aside>
 
       <main className="admin-main" id="home">
