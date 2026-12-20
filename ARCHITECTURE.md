@@ -36,14 +36,14 @@ flowchart LR
 1. Администратор заполняет форму в React и нажимает «Создать мероприятие».
 2. Фронтенд отправляет `POST /api/events` с JSON-телом (`title`, `event_date`, `location`, `description`, `category`).
 3. Go-сервер декодирует JSON и проверяет все поля на валидность. При ошибке возвращается статус `400 Bad Request` со списком проблемных полей.
-4. При успешной проверке бэкенд проставляет текущую дату публикации в UTC и выполняет параметризованный `INSERT` в PostgreSQL.
-5. БД возвращает созданную запись с присвоенным `id`; сервер отдаёт её клиенту со статусом `201 Created`, после чего React обновляет афишу.
+4. При успешной проверке бэкенд выполняет параметризованный `INSERT` в PostgreSQL; база сохраняет запись, проставляет `created_at` (`TIMESTAMPTZ`) и возвращает `id` и `created_at`.
+5. Сервер отдаёт созданную запись клиенту в UTC со статусом `201 Created`, после чего React обновляет афишу.
 
 ---
 
 ## 3. Схема данных (PostgreSQL)
 
-В базе данных используется таблица `events`. Дата проведения хранится как календарная дата (`DATE`), дата публикации проставляется сервером в UTC (`TIMESTAMPTZ`). При запуске через Docker Compose файлы `db/schema.sql` и `db/seed.sql` монтируются в `/docker-entrypoint-initdb.d/` и применяются автоматически.
+В базе данных используется таблица `events`. Дата проведения хранится как календарная дата (`DATE`), время публикации проставляется автоматически (`TIMESTAMPTZ DEFAULT now()`) и отдаётся API в UTC. При запуске через Docker Compose файлы `db/schema.sql` и `db/seed.sql` монтируются в `/docker-entrypoint-initdb.d/` (а `backend/test_events.json` — в `/seed-data/test_events.json`) и применяются автоматически при создании пустого тома.
 
 ```sql
 CREATE TABLE IF NOT EXISTS events (
@@ -53,11 +53,14 @@ CREATE TABLE IF NOT EXISTS events (
     location    VARCHAR(200)  NOT NULL CHECK (char_length(trim(location)) > 0),
     description VARCHAR(2000) NOT NULL DEFAULT '',
     category    VARCHAR(50)   NOT NULL CHECK (char_length(trim(category)) > 0),
-    created_at  TIMESTAMPTZ   NOT NULL DEFAULT (NOW() AT TIME ZONE 'UTC')
+    created_at  TIMESTAMPTZ   NOT NULL DEFAULT now()
 );
 
-CREATE INDEX IF NOT EXISTS idx_events_date ON events (event_date);
-CREATE INDEX IF NOT EXISTS idx_events_category_date ON events (category, event_date);
+CREATE INDEX IF NOT EXISTS idx_events_date
+    ON events (event_date);
+
+CREATE INDEX IF NOT EXISTS idx_events_category_date
+    ON events (category, event_date);
 ```
 
 ### Фиксированный список категорий (хранится в коде Go)
@@ -104,10 +107,10 @@ CREATE INDEX IF NOT EXISTS idx_events_category_date ON events (category, event_d
 Поддерживает необязательные query-параметры (отражаются в URL фронтенда вместе с параметром `event={id}` при открытии карточки мероприятия):
 * `category` — одна или несколько категорий через запятую (`?category=concerts,exhibitions`) или повторяющимися параметрами (`?category=concerts&category=exhibitions`); фильтруется в SQL через `category = ANY($N)`
 * `search` — регистронезависимый поиск по подстроке в названии (`title ILIKE '%' || $N || '%' ESCAPE '\'`)
-* `date_from` — начало периода в формате `YYYY-MM-DD` (включительно: `event_date >= $N`)
-* `date_to` — конец периода в формате `YYYY-MM-DD` (включительно: `event_date <= $N`; если `date_from > date_to`, возвращается `400 Bad Request`)
-* `upcoming` — `true` или `false`; если `true`, отбираются события с датой проведения не раньше текущей даты на бэкенде (`event_date >= CURRENT_DATE`, включая «сегодня»)
-* `sort` — направление сортировки по `event_date` (с вторичной сортировкой по `id` для стабильности страниц): `asc` (по умолчанию, ближайшие первыми) или `desc` (сначала дальние)
+* `date_from` — начало периода в формате `YYYY-MM-DD` (включительно: `event_date >= $N::date`)
+* `date_to` — конец периода в формате `YYYY-MM-DD` (включительно: `event_date <= $N::date`; если `date_from > date_to`, возвращается `400 Bad Request`)
+* `upcoming` — `true` или `1`; отбирает события с датой проведения не раньше текущей даты на бэкенде (`event_date >= CURRENT_DATE`, включая «сегодня»)
+* `sort` / `order` — сортировка с вторичным ключом по `id` для стабильности страниц. При передаче `?sort=asc` (по умолчанию) или `?sort=desc` сортирует по `event_date`; также поддерживается явное указание колонки из белого списка (`event_date`, `title`, `location`, `category`, `created_at`) вместе с `order=asc|desc`
 * `page` — номер страницы, целое число `>= 1` (по умолчанию `1`)
 * `page_size` — количество записей на странице, от `1` до `50` (по умолчанию `10`)
 
@@ -144,14 +147,14 @@ CREATE INDEX IF NOT EXISTS idx_events_category_date ON events (category, event_d
 * **Ответ `PUT` (`200 OK`):** объект обновлённого мероприятия.
 
 #### 4. Формат ошибок (`400 Bad Request` и `404 Not Found`)
-При нарушении правил валидации (пустое название или место, длина > 200 символов, описание > 2000 символов, некорректная дата, `date_from > date_to`, неизвестная категория, некорректные `page` или `page_size`) сервер возвращает `400 Bad Request`:
+При нарушении правил валидации (пустое название или место, длина > 200 символов, описание > 2000 символов, некорректная дата, `date_from > date_to`, неизвестная категория, некорректные `id`, `page` или `page_size`) сервер возвращает `400 Bad Request`:
 ```json
 {
   "code": "VALIDATION_ERROR",
-  "message": "Проверьте корректность заполнения полей",
+  "message": "Поля заполнены некорректно",
   "fields": {
-    "title": "Название обязательно и не должно превышать 200 символов",
-    "event_date": "Укажите корректную календарную дату в формате ГГГГ-ММ-ДД"
+    "title": "Заполните поле",
+    "event_date": "Укажите корректную дату в формате ГГГГ-ММ-ДД"
   }
 }
 ```
@@ -168,9 +171,9 @@ CREATE INDEX IF NOT EXISTS idx_events_category_date ON events (category, event_d
 ## 5. Правила безопасности и качества
 
 1. **Фильтрация, поиск, подсчёт и пагинация строго в SQL:** Условия по категориям (`= ANY($N)`), поиску (`ILIKE`), датам (`date_from`, `date_to`, `upcoming`), подсчёт `SELECT COUNT(*)`, сортировка (`ORDER BY`) и пагинация (`LIMIT` / `OFFSET`) выполняются в PostgreSQL, а не в коде приложения.
-2. **Только параметризованные запросы:** Любые значения от пользователя (включая динамические фильтры и экранированные спецсимволы `\`, `%`, `_` в поиске) передаются в PostgreSQL исключительно через параметры `$1, $2, ...`. Конкатенация пользовательского ввода в строку SQL запрещена.
+2. **Только параметризованные запросы:** Любые значения от пользователя (включая динамические фильтры и экранированные спецсимволы `\`, `%`, `_` в поиске) передаются в PostgreSQL исключительно через параметры `$1, $2, ...`. Колонка и направление сортировки выбираются строго по белому списку (`sortColumns`).
 3. **Защита от XSS на фронтенде:** Пользовательский текст (название, место, описание) выводится стандартными средствами JSX; использование `dangerouslySetInnerHTML` запрещено.
-4. **Отказоустойчивость:** Бэкенд валидирует весь входящий JSON и query-параметры; некорректный ввод возвращает `400 Bad Request` и не приводит к падению сервера.
+4. **Отказоустойчивость:** Бэкенд валидирует весь входящий JSON и query-параметры; некорректный ввод возвращает `400 Bad Request` и не приводит к падению сервера. Сквозная работоспособность API проверяется набором smoke-тестов (`backend/tests/smoke_test.go`).
 
 ---
 
@@ -185,22 +188,28 @@ whenly/
 ├── .env.example             # Шаблон переменных окружения для Docker Compose
 ├── .gitignore
 ├── LICENSE
+├── docs/
+│   ├── use-case.md          # Пользовательские сценарии и критерии приёмки
+│   └── acceptance.md        # Результаты ручной приёмки и план 10-минутного демо
 ├── db/
 │   ├── schema.sql           # Создание таблицы events и индексов
-│   └── seed.sql             # Инициализация тестовых данных (прошлое, сегодня, будущее)
+│   └── seed.sql             # Инициализация 25 тестовых событий (прошлое, сегодня, будущее)
 ├── backend/
 │   ├── go.mod
-│   ├── test_events.json     # Набор тестовых мероприятий для seed-скрипта
-│   ├── cmd/server/main.go
+│   ├── test_events.json     # Набор валидных тестовых мероприятий для seed-скрипта
+│   ├── invalid_events.json  # Набор негативных примеров для проверки валидации
+│   ├── cmd/server/main.go   # Точка входа, роутинг chi и раздача статики фронтенда
+│   ├── tests/
+│   │   └── smoke_test.go    # Сквозные smoke-тесты API (8 сценариев, тег build smoke)
 │   └── internal/
-│       ├── models/          # Структуры Event, Category и фиксированный список категорий
+│       ├── models/          # Структуры Event, EventInput, Category и список категорий
 │       ├── repository/      # CRUD, COUNT(*) и динамические параметризованные SQL-фильтры
 │       └── handlers/api/    # HTTP-обработчики /api/categories, /api/events и валидация
 └── frontend/
     ├── package.json
     └── src/
-        ├── App.tsx          # Основной экран афиши, панель фильтров, пагинация и URL-состояние
+        ├── App.tsx          # Основной экран афиши, фильтры, пагинация и URL-состояние
         ├── index.css        # Стили светлой/тёмной темы, карточек категорий и модальных окон
-        ├── api/             # Клиент запросов к /api/* и типы TypeScript
+        ├── api/             # Клиент запросов к /api/*, режим моков и типы TypeScript
         └── components/      # EventList, EventCard, EventDetails, EventForm, DeleteModal, CategoryMultiSelect
 ```
