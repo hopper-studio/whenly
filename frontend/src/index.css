@@ -414,6 +414,14 @@ button:disabled {
 
 /* event details */
 
+.details-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
 .details-info {
   display: grid;
   gap: 17px;
