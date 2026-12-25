@@ -796,9 +796,9 @@ button, input, textarea, select { color: inherit; }
   .page-heading { align-items: start; }
   .page-heading h1 { font-size: 27px; }
   .add-event-button { display: block; padding: 0 10px; font-size: 12px; }
-  .filter-bar { display: grid; grid-template-columns: 1fr 1fr; }
-  .filter-bar label, .filter-bar .category-filter { min-width: 0; }
-  .filter-bar .category-filter { grid-column: 1 / -1; }
+  .filter-bar { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .filter-bar > label { min-width: 0; }
+  .filter-bar .sort-filter { display: grid; }
   .filter-submit { width: 100%; }
   .filter-reset { justify-self: start; }
   .events-grid { grid-template-columns: 1fr; }
@@ -1412,7 +1412,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .modal-overlay::-webkit-scroll
 
 @media (max-width: 650px) {
   .category-filter-field {
-    grid-column: 1 / -1;
+    min-width: 0;
   }
 
   .multiselect-grid {
