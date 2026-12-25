@@ -65,7 +65,7 @@ type searchExpectedEvents struct {
 func TestEventsAPISmoke(scenarioTest *testing.T) {
 	baseURL := os.Getenv("SMOKE_BASE_URL")
 	if baseURL == "" {
-		baseURL = "http://localhost:8080"
+		baseURL = "http://localhost:8089"
 	}
 	scenario := eventSmokeScenario{
 		parentTest: scenarioTest,

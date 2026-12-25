@@ -20,7 +20,7 @@ func main() {
 	// example of a small app for my favourite backenders <3
 	// NB: feel free to change ANYTHING, it's just an example (including file structure)
 	// 	   but DON'T forget to mention it in your Pull Request
-	port := getEnv("PORT", "8080")
+	port := getEnv("PORT", "8089")
 	dbURL := getEnv("DATABASE_URL", "postgres://whenly:secret@localhost:5432/whenly?sslmode=disable")
 	staticDir := getEnv("STATIC_DIR", "../frontend/dist")
 
