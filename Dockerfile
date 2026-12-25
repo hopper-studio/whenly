@@ -18,5 +18,5 @@ WORKDIR /app
 COPY --from=backend-builder /whenly-server .
 COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 
-EXPOSE 8080
+EXPOSE 8089
 CMD ["./whenly-server"]
