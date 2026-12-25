@@ -49,8 +49,8 @@ export default function EventDetails({
 
   async function handleShare() {
     if (!event) return;
-    const shareUrl = new URL(window.location.href);
-    shareUrl.searchParams.set('event', String(event.id));
+    const shareUrl = new URL(window.location.pathname, window.location.origin);
+    shareUrl.searchParams.set('id', String(event.id));
     await copyText(shareUrl.toString());
     setCopied(true);
     window.setTimeout(() => setCopied(false), 2000);

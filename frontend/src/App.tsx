@@ -52,7 +52,8 @@ function readFiltersFromUrl(): EventFilters {
 }
 
 function readEventIdFromUrl(): number | null {
-  const raw = new URLSearchParams(window.location.search).get('event');
+  const params = new URLSearchParams(window.location.search);
+  const raw = params.get('id') ?? params.get('event');
   if (!raw) return null;
   const parsed = Number.parseInt(raw, 10);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
@@ -67,7 +68,7 @@ function writeStateToUrl(nextFilters: EventFilters, eventId: number | null) {
   if (nextFilters.upcoming) params.set('upcoming', 'true');
   if (nextFilters.sort && nextFilters.sort !== 'asc') params.set('sort', nextFilters.sort);
   if (nextFilters.page && nextFilters.page > 1) params.set('page', String(nextFilters.page));
-  if (eventId !== null) params.set('event', String(eventId));
+  if (eventId !== null) params.set('id', String(eventId));
 
   const query = params.toString();
   const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
