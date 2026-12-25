@@ -57,7 +57,7 @@ jobs:
         run: |
           PORT="${SSH_PORT:-22}"
           TARGET_SHA="${{ github.event.workflow_run.head_sha || github.sha }}"
-          CHECK_URL="${HEALTHCHECK_URL:-http://localhost:8080}"
+          CHECK_URL="${HEALTHCHECK_URL:-http://localhost:8089}"
 
           ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=yes \
             "${SSH_USER}@${SSH_HOST}" \
