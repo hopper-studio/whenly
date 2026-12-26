@@ -9,19 +9,32 @@ interface EventDetailsProps {
   error?: string;
 }
 
-function copyText(text: string): Promise<void> {
+async function copyText(text: string): Promise<boolean> {
   if (navigator.clipboard?.writeText) {
-    return navigator.clipboard.writeText(text);
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Try the legacy copy command if clipboard access is denied.
+    }
   }
+  const previousFocus = document.activeElement;
   const textarea = document.createElement('textarea');
   textarea.value = text;
+  textarea.readOnly = true;
   textarea.style.position = 'fixed';
   textarea.style.opacity = '0';
   document.body.appendChild(textarea);
-  textarea.select();
-  document.execCommand('copy');
-  document.body.removeChild(textarea);
-  return Promise.resolve();
+  try {
+    textarea.select();
+    textarea.setSelectionRange(0, text.length);
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    textarea.remove();
+    if (previousFocus instanceof HTMLElement) previousFocus.focus({ preventScroll: true });
+  }
 }
 
 export default function EventDetails({
@@ -32,9 +45,11 @@ export default function EventDetails({
   error = '',
 }: EventDetailsProps) {
   const [copied, setCopied] = useState(false);
+  const [manualLink, setManualLink] = useState('');
 
   useEffect(() => {
     setCopied(false);
+    setManualLink('');
   }, [event?.id]);
 
   const category = categories.find((item) => item.id === event?.category);
@@ -51,7 +66,13 @@ export default function EventDetails({
     if (!event) return;
     const shareUrl = new URL(window.location.pathname, window.location.origin);
     shareUrl.searchParams.set('id', String(event.id));
-    await copyText(shareUrl.toString());
+    const link = shareUrl.toString();
+    if (!(await copyText(link))) {
+      setCopied(false);
+      setManualLink(link);
+      return;
+    }
+    setManualLink('');
     setCopied(true);
     window.setTimeout(() => setCopied(false), 2000);
   }
@@ -109,6 +130,13 @@ export default function EventDetails({
               <p>{event.description || 'Описание отсутствует'}</p>
             </div>
           </>
+        )}
+
+        {manualLink && (
+          <label>
+            Скопируйте ссылку вручную
+            <input type="text" readOnly value={manualLink} onFocus={(event) => event.currentTarget.select()} />
+          </label>
         )}
 
         <div className="details-actions">
